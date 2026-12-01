@@ -40,6 +40,16 @@ sur grammalecte.net, puis `python3 outils/dictionnaire.py lexique-grammalecte-fr
 
 Un mot absent reste jouable si l'autre joueur l'accepte (« accord ») : il vaut alors jusqu'à la fin de la partie.
 
+## Essai de connexion entre téléphones
+`essai.html` (en ligne : https://inrevbatman.github.io/quinze/essai.html) prépare le jeu à plusieurs téléphones
+sans Internet : liaison WebRTC directe sur le Wi-Fi local ou un partage de connexion, sans serveur ;
+l'appairage se fait par QR codes (l'hôte montre un code à chaque invité, l'invité répond par un code).
+Les QR codes ne portent que l'essentiel de la description de connexion (~150 caractères).
+Le bouton « Partager le rapport » donne un compte rendu à recopier pour analyse.
+
+Bibliothèques dans `lib/` : `qrcode.js` (qrcode-generator 2.0.4, Kazuhiko Arase, licence MIT) pour dessiner
+les QR codes, `jsQR.js` (jsQR 1.4.0, licence Apache 2.0, voir `lib/LICENCE-jsQR.txt`) pour les lire.
+
 ## Publier une nouvelle version
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
 2. **Changer `VERSION` dans `sw.js`** (sinon les téléphones gardent l'ancienne version en cache).

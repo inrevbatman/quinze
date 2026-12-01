@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>15 — essai de connexion</title>
+<meta name="theme-color" content="#14171a">
+<link rel="icon" type="image/png" href="icones/favicon.png">
+<link rel="stylesheet" href="style.css">
+<style>
+#e{width:100%;max-width:420px;padding:10px 14px 30px}
+#e h1{font:600 19px/1.2 Georgia,"Noto Serif",serif;color:var(--copper);margin:6px 0 4px}
+#e h2{font:600 14px/1.3 -apple-system,system-ui,Roboto,sans-serif;color:var(--text);margin:16px 0 6px}
+#e p{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.rang{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.rang button{flex:1}
+button.sec{background:var(--steel2);color:var(--text);border:1px solid var(--line);border-radius:6px;
+  padding:9px 14px;font:600 14px/1 -apple-system,system-ui,Roboto,sans-serif}
+button.main,button.sec{min-height:42px}
+#e input{width:100%;background:#12161a;border:1px solid var(--line);color:var(--text);border-radius:6px;
+  padding:9px;font:15px -apple-system,system-ui,Roboto,sans-serif}
+#qrbox{background:#fff;border-radius:8px;padding:10px;margin:8px auto;display:none;max-width:340px}
+#qrbox canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+#qrlib{text-align:center;font-size:13px;color:var(--copper);margin:4px 0;display:none}
+#cam{position:relative;display:none;margin:8px 0;border-radius:8px;overflow:hidden;background:#000}
+#cam video{display:block;width:100%;height:auto}
+#cam .viseur{position:absolute;inset:12%;border:2px solid var(--copper);border-radius:8px;pointer-events:none}
+#pairs{margin:6px 0}
+.pair{display:flex;justify-content:space-between;gap:8px;background:var(--steel2);border:1px solid var(--line);
+  border-radius:6px;padding:7px 10px;margin:4px 0;font-size:13px}
+.pair .etat{color:var(--dim);font-variant-numeric:tabular-nums}
+.pair.ok{border-color:var(--enamel)}
+.pair.ok .etat{color:#8fc3cf}
+.pair.ko{border-color:#7a3a2a}
+#journal{background:#0f1215;border:1px solid var(--line);border-radius:6px;padding:8px;height:210px;overflow:auto;
+  font:11px/1.45 ui-monospace,Menlo,monospace;color:#b9b2a6;white-space:pre-wrap;word-break:break-all}
+.cache{display:none}
+</style>
+</head>
+<body>
+<div id="e">
+  <h1>Essai de connexion</h1>
+  <p>Relie jusqu'à 4 téléphones sans Internet, par QR codes, puis mesure la liaison.
+     Tous les téléphones doivent être sur le même Wi-Fi ou sur le partage de connexion de l'un d'eux.</p>
+
+  <div id="etapeNom">
+    <h2>Ce téléphone</h2>
+    <input id="nom" maxlength="14" placeholder="Prénom" autocomplete="off">
+    <div class="rang">
+      <button class="main" id="btHote">Héberger la partie</button>
+      <button class="sec" id="btInvite">Rejoindre</button>
+    </div>
+  </div>
+
+  <div id="etapeHote" class="cache">
+    <h2>Hôte : <span id="nomHote"></span></h2>
+    <p id="aideHote">Touchez « ajouter un joueur », faites scanner le code par son téléphone, puis scannez le code qu'il affiche.</p>
+    <div class="rang">
+      <button class="main" id="btAjout">Ajouter un joueur</button>
+      <button class="sec cache" id="btScanRep">Scanner sa réponse</button>
+    </div>
+  </div>
+
+  <div id="etapeInvite" class="cache">
+    <h2>Invité : <span id="nomInvite"></span></h2>
+    <p id="aideInvite">Scannez le code affiché par l'hôte.</p>
+    <div class="rang"><button class="main" id="btScanOffre">Scanner le code de l'hôte</button></div>
+  </div>
+
+  <div id="qrlib"></div>
+  <div id="qrbox"><canvas id="qr"></canvas></div>
+  <div id="cam"><video id="video" playsinline muted></video><div class="viseur"></div></div>
+  <div class="rang cache" id="rangStopCam"><button class="sec" id="btStopCam">Fermer la caméra</button></div>
+
+  <div id="pairs"></div>
+
+  <div id="zoneMsg" class="cache">
+    <h2>Messages</h2>
+    <div class="rang">
+      <input id="txt" placeholder="Message à tous" autocomplete="off" style="flex:3">
+      <button class="sec" id="btEnvoi" style="flex:1">Envoyer</button>
+    </div>
+  </div>
+
+  <h2>Journal</h2>
+  <div class="rang">
+    <button class="sec" id="btEveil">Garder l'écran allumé</button>
+    <button class="sec" id="btRapport">Partager le rapport</button>
+  </div>
+  <div id="journal"></div>
+  <p style="margin-top:12px">Essais à faire : 1) sur la box ; 2) sur le partage de connexion d'un Android ;
+     3) sur celui d'un iPhone ; 4) comme dans l'avion : tous en mode avion avec le Wi-Fi rallumé, sur le partage
+     de connexion d'un Android (si le téléphone le permet en mode avion).
+     À chaque fois, verrouillez un téléphone 10 secondes puis rouvrez-le, et regardez le journal.</p>
+  <p><a class="lnk" href="./">retour au jeu</a></p>
+</div>
+<script src="lib/qrcode.js"></script>
+<script src="lib/jsQR.js"></script>
+<script src="essai.js"></script>
+</body>
+</html>
