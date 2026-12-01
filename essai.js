@@ -8,6 +8,7 @@ var $ = function (id) { return document.getElementById(id); };
 var T0 = Date.now(), LOGS = [];
 var ROLE = null, NOM = "", SESS = "", peers = [], attente = null;
 var MAX_INVITES = 3;
+var VERSION_ESSAI = "essai 6";
 
 /* ---------- journal ---------- */
 function log(s) {
@@ -181,6 +182,29 @@ function estLocale(a) {
   // adresses privées IPv4, lien local et privées IPv6 ; 192.0.0.x = adresse d'un téléphone sur réseau mobile IPv6
   return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(a) || /\.local$/.test(a);
 }
+function adresseDe(c, desc) {
+  if (!c) return "?";
+  var a = c.address || c.ip;
+  if (!a && desc) desc.sdp.split(/\r?\n/).forEach(function (l) {
+    var q = l.split(" ");
+    if (l.indexOf("a=candidate:") === 0 && +q[5] === +c.port) a = q[4];
+  });
+  return (a || "?") + ":" + c.port + (c.candidateType && c.candidateType !== "host" ? " (" + c.candidateType + ")" : "");
+}
+/* Détail de la recherche de liaison : pour chaque couple d'adresses, les tests envoyés et reçus. */
+async function essaisICE(p) {
+  try {
+    var st = await p.pc.getStats(), c = {}, lignes = [];
+    st.forEach(function (r) { if (r.type === "local-candidate" || r.type === "remote-candidate") c[r.id] = r; });
+    st.forEach(function (r) {
+      if (r.type !== "candidate-pair") return;
+      lignes.push("    " + adresseDe(c[r.localCandidateId], p.pc.localDescription) + " → " + adresseDe(c[r.remoteCandidateId], p.pc.remoteDescription) +
+        " : " + r.state + ", tests envoyés " + (r.requestsSent || 0) + ", réponses " + (r.responsesReceived || 0) +
+        ", tests reçus " + (r.requestsReceived || 0) + ", réponses envoyées " + (r.responsesSent || 0));
+    });
+    return lignes.length ? lignes : ["    aucun couple d'adresses essayé"];
+  } catch (e) { return ["    relevé impossible (" + e.message + ")"]; }
+}
 function relie(p) {
   var pc = p.pc;
   pc.addEventListener("connectionstatechange", async function () {
@@ -192,6 +216,7 @@ function relie(p) {
       log("(normal tant que l'hôte n'a pas scanné la réponse : la liaison reprendra après son scan)");
     }
     if (s === "connected") { p.dejaRelie = true; log(p.name + " : liaison " + await liaison(p)); }
+    if (s === "failed" || s === "disconnected") log(p.name + " : essais de liaison\n" + (await essaisICE(p)).join("\n"));
     rendu();
   });
   pc.addEventListener("iceconnectionstatechange", function () { log(p.name + " : ICE " + pc.iceConnectionState); });
@@ -326,11 +351,12 @@ document.addEventListener("visibilitychange", function () {
 
 /* ---------- rapport ---------- */
 $("btRapport").onclick = async function () {
-  var lignes = ["Essai de connexion 15 — " + new Date().toLocaleString("fr-FR"), "Appareil : " + appareil(),
+  var lignes = ["Essai de connexion 15 (" + VERSION_ESSAI + ") — " + new Date().toLocaleString("fr-FR"), "Appareil : " + appareil(),
     "Rôle : " + (ROLE || "aucun") + " · nom : " + NOM, "Liens :"];
   for (var i = 0; i < peers.length; i++) {
     var p = peers[i];
     lignes.push("  " + p.name + " : " + p.etat + (p.rtt != null ? ", " + p.rtt + " ms" : "") + ", liaison " + await liaison(p));
+    lignes = lignes.concat(await essaisICE(p));
   }
   var texte = lignes.concat(["", "Journal :"], LOGS).join("\n");
   try {
@@ -373,6 +399,6 @@ $("btEnvoi").onclick = function () {
   log("💬 moi : " + t);
   $("txt").value = "";
 };
-log("appareil : " + appareil());
+log(VERSION_ESSAI + " · appareil : " + appareil());
 if (!window.RTCPeerConnection) log("ATTENTION : ce navigateur ne connaît pas WebRTC");
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
