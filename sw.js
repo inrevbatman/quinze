@@ -1,7 +1,7 @@
 /* Service worker : tout le jeu est mis en cache pour fonctionner sans réseau.
    À chaque mise en ligne d'une nouvelle version, changer VERSION (sinon les
    téléphones garderont l'ancienne). */
-var VERSION = "15-v4";
+var VERSION = "15-v5";
 var FICHIERS = [
   "./", "index.html", "style.css", "moteur.js", "jeu.js", "lex.txt.gz",
   "manifest.webmanifest",
@@ -23,9 +23,37 @@ self.addEventListener("activate", function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
+/* Pages et scripts : le réseau d'abord (dernière version dès qu'il y a du réseau),
+   le cache si le réseau manque ou tarde plus de 3 s. Dictionnaire et icônes : le cache d'abord. */
+function cacheDAbord(req) {
+  return caches.match(req, { ignoreSearch: true }).then(function (r) { return r || fetch(req); });
+}
+function reseauDAbord(req) {
+  return new Promise(function (ok) {
+    var fini = false;
+    var repli = function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (r) {
+        if (!fini && r) { fini = true; ok(r); }
+        return r;
+      });
+    };
+    var minuterie = setTimeout(repli, 3000);
+    fetch(req).then(function (rep) {
+      if (rep.ok) {
+        var copie = rep.clone();
+        caches.open(VERSION).then(function (c) { c.put(req, copie); });
+      }
+      if (!fini) { fini = true; clearTimeout(minuterie); ok(rep); }
+    }).catch(function () {
+      clearTimeout(minuterie);
+      repli().then(function (r) { if (!fini) { fini = true; ok(r || Response.error()); } });
+    });
+  });
+}
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (r) {
-    return r || fetch(e.request);
-  }));
+  var url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  var fixe = /lex\.txt\.gz$|\/icones\/|\/lib\//.test(url.pathname);
+  e.respondWith(fixe ? cacheDAbord(e.request) : reseauDAbord(e.request));
 });

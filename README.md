@@ -52,6 +52,7 @@ les QR codes, `jsQR.js` (jsQR 1.4.0, licence Apache 2.0, voir `lib/LICENCE-jsQR.
 
 ## Publier une nouvelle version
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
-2. **Changer `VERSION` dans `sw.js`** (sinon les téléphones gardent l'ancienne version en cache).
+2. Changer `VERSION` dans `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
+   les pages et scripts sont repris du réseau dès qu'il y en a, le cache ne sert que hors connexion.
 3. `git commit` puis `git push` : GitHub Pages republie en une minute environ.
    Sur le téléphone, la nouvelle version arrive au lancement suivant (parfois au deuxième).
