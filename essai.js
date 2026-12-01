@@ -160,9 +160,26 @@ async function liaison(p) {
     st.forEach(function (r) { if (r.type === "transport" && r.selectedCandidatePairId) paire = st.get(r.selectedCandidatePairId); });
     if (!paire) st.forEach(function (r) { if (!paire && r.type === "candidate-pair" && r.state === "succeeded" && (r.nominated || r.selected)) paire = r; });
     if (!paire) return "inconnue";
-    var f = function (c) { return c ? c.candidateType + " " + (c.address || c.ip || "?") + ":" + c.port + " " + (c.protocol || "") : "?"; };
-    return f(st.get(paire.localCandidateId)) + " ⇄ " + f(st.get(paire.remoteCandidateId));
+    var loc = st.get(paire.localCandidateId), dist = st.get(paire.remoteCandidateId);
+    // Safari masque les adresses : on les retrouve par le port dans les descriptions échangées
+    var adr = function (c, sdp) {
+      if (!c) return "?";
+      var a = c.address || c.ip;
+      if (!a && sdp) sdp.split(/\r?\n/).forEach(function (l) {
+        var q = l.split(" ");
+        if (l.indexOf("a=candidate:") === 0 && +q[5] === +c.port) a = q[4];
+      });
+      return a || "?";
+    };
+    var a1 = adr(loc, p.pc.localDescription && p.pc.localDescription.sdp);
+    var a2 = adr(dist, p.pc.remoteDescription && p.pc.remoteDescription.sdp);
+    var genre = estLocale(a1) && estLocale(a2) ? "RÉSEAU LOCAL" : (a1 === "?" || a2 === "?") ? "chemin inconnu" : "PAR INTERNET";
+    return genre + " : " + a1 + ":" + (loc && loc.port) + " ⇄ " + a2 + ":" + (dist && dist.port) + " (" + ((loc && loc.protocol) || "udp") + ")";
   } catch (e) { return "inconnue (" + e.message + ")"; }
+}
+function estLocale(a) {
+  // adresses privées IPv4, lien local et privées IPv6 ; 192.0.0.x = adresse d'un téléphone sur réseau mobile IPv6
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i.test(a) || /\.local$/.test(a);
 }
 function relie(p) {
   var pc = p.pc;
@@ -170,7 +187,11 @@ function relie(p) {
     var s = pc.connectionState;
     log(p.name + " : connexion " + s);
     p.etat = { "new": "attente", connecting: "connexion…", connected: "connecté", disconnected: "coupé", failed: "échec", closed: "fermé" }[s] || s;
-    if (s === "connected") log(p.name + " : liaison " + await liaison(p));
+    if (s === "failed" && ROLE === "invite" && !p.dejaRelie) {
+      p.etat = "en attente de l'hôte";
+      log("(normal tant que l'hôte n'a pas scanné la réponse : la liaison reprendra après son scan)");
+    }
+    if (s === "connected") { p.dejaRelie = true; log(p.name + " : liaison " + await liaison(p)); }
     rendu();
   });
   pc.addEventListener("iceconnectionstatechange", function () { log(p.name + " : ICE " + pc.iceConnectionState); });
