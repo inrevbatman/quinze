@@ -1,7 +1,7 @@
 /* Service worker : tout le jeu est mis en cache pour fonctionner sans réseau.
    À chaque mise en ligne d'une nouvelle version, changer VERSION (sinon les
    téléphones garderont l'ancienne). */
-var VERSION = "15-v5";
+var VERSION = "15-v6";
 var FICHIERS = [
   "./", "index.html", "style.css", "moteur.js", "jeu.js", "lex.txt.gz",
   "manifest.webmanifest",
@@ -38,7 +38,8 @@ function reseauDAbord(req) {
       });
     };
     var minuterie = setTimeout(repli, 3000);
-    fetch(req).then(function (rep) {
+    // « no-cache » : toujours demander au serveur si le fichier a changé (GitHub Pages laisse 10 min sinon)
+    fetch(req, { cache: "no-cache" }).then(function (rep) {
       if (rep.ok) {
         var copie = rep.clone();
         caches.open(VERSION).then(function (c) { c.put(req, copie); });

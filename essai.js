@@ -8,7 +8,7 @@ var $ = function (id) { return document.getElementById(id); };
 var T0 = Date.now(), LOGS = [];
 var ROLE = null, NOM = "", SESS = "", peers = [], attente = null;
 var MAX_INVITES = 3;
-var VERSION_ESSAI = "essai 6";
+var VERSION_ESSAI = "essai 7";
 
 /* ---------- journal ---------- */
 function log(s) {
@@ -399,6 +399,7 @@ $("btEnvoi").onclick = function () {
   log("💬 moi : " + t);
   $("txt").value = "";
 };
+$("ver").textContent = VERSION_ESSAI;
 log(VERSION_ESSAI + " · appareil : " + appareil());
 if (!window.RTCPeerConnection) log("ATTENTION : ce navigateur ne connaît pas WebRTC");
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
