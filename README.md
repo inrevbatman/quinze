@@ -24,9 +24,21 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `style.css` | Présentation |
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
-| `lex.txt.gz` | Dictionnaire (133 520 mots), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot |
+| `lex.txt.gz` | Dictionnaire (405 621 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py` |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |
 | `manifest.webmanifest`, `icones/` | Installation sur l'écran d'accueil ; icônes refaites par `python3 outils/icones.py` |
+
+## Dictionnaire
+Tiré du *Lexique des formes fléchies du français* de Grammalecte (Olivier R., https://grammalecte.net/),
+sous licence Mozilla Public License 2.0. On garde toutes les conjugaisons, pluriels et féminins, en
+orthographe classique comme réformée (1990), sans les noms propres, sigles, abréviations, symboles,
+mots composés ni le vocabulaire « étendu » (néologismes rares). Les accents sont retirés.
+Les mots de deux lettres suivent la liste habituelle des jeux de lettres (QI, ZA, KA, WU…).
+
+Pour le refaire avec une nouvelle version du lexique : télécharger le « Lexique des formes fléchies »
+sur grammalecte.net, puis `python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt`.
+
+Un mot absent reste jouable si l'autre joueur l'accepte (« accord ») : il vaut alors jusqu'à la fin de la partie.
 
 ## Publier une nouvelle version
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
