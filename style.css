@@ -1,0 +1,105 @@
+:root{
+  --steel:#14171a; --steel2:#1b2025; --frame:#242b31; --cell:#2c343b; --cell2:#333c44;
+  --ivory:#e9dfcc; --ink:#2a2320; --text:#ddd5c8; --dim:#8d8577;
+  --copper:#b9793d; --copper-lo:#7d4a26; --enamel:#356571; --enamel-lo:#1e4551;
+  --line:#39424a;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--steel);color:var(--text);
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,Roboto,"Helvetica Neue",sans-serif;
+  -webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{display:flex;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{width:100%;max-width:380px;padding:6px 10px 12px;touch-action:manipulation}
+
+.panel{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--steel2);border:1px solid var(--line);border-radius:7px;padding:7px 11px;margin:5px 0}
+.panel.flip{transform:rotate(180deg)}
+.panel.active{border-color:var(--copper);background:#221d18}
+.pname{font-weight:600;letter-spacing:.2px}
+.pname .w{color:var(--dim);font-weight:400;font-size:12px;margin-left:5px}
+.pscore{font:600 19px/1 Georgia,"Noto Serif",serif;color:var(--copper);font-variant-numeric:tabular-nums}
+
+#playarea{transition:none}
+#playarea.flip{transform:rotate(180deg)}
+
+#board{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:2px;background:var(--frame);
+  padding:5px;border-radius:8px;border:1px solid var(--line);touch-action:none}
+.cell{position:relative;aspect-ratio:1;background:var(--cell);border-radius:3px;
+  display:flex;align-items:center;justify-content:center;font-size:8px;color:#6f7c86;overflow:hidden}
+.cell.dl{background:var(--enamel)}
+.cell.tl{background:var(--enamel-lo)}
+.cell.dw{background:var(--copper-lo)}
+.cell.tw{background:var(--copper)}
+.cell.mid{background:var(--copper-lo)}
+.cell .pm{font-size:7.5px;letter-spacing:.3px;color:#dbcfc0;opacity:.75}
+.cell.mid .pm{font-size:15px;opacity:.9}
+#board.picking .cell:not(.taken){box-shadow:inset 0 0 0 1px rgba(185,121,61,.45)}
+.cell .pm{font-size:7.5px}
+#board.s13 .cell .pm{font-size:6px}
+#board.s15 .cell .pm{font-size:5px;letter-spacing:0}
+#board.s13 .cell .tile{font-size:15px}
+#board.s15 .cell .tile{font-size:12.5px}
+#board.s13 .cell .tile .v{font-size:6.5px}
+#board.s15 .cell .tile .v{display:none}
+#board.s13 .cell.mid .pm{font-size:13px}
+#board.s15 .cell.mid .pm{font-size:11px}
+.cell.lastmove::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px rgba(185,121,61,.55);border-radius:3px}
+
+.tile{position:absolute;inset:0;background:linear-gradient(180deg,#f2e9d8,#ddd0b8);
+  color:var(--ink);border-radius:3px;display:flex;align-items:center;justify-content:center;
+  font:600 17px/1 Georgia,"Noto Serif",serif;box-shadow:inset 0 -1.5px 0 rgba(0,0,0,.18)}
+.tile.blank{color:#8a5b2a}
+.tile .v{position:absolute;right:2px;bottom:1px;font-size:7.5px;font-weight:600;opacity:.65}
+.tile.pending{background:linear-gradient(180deg,#ffeccd,#f0d6a8);box-shadow:inset 0 0 0 1.5px var(--copper)}
+
+#rackrow{display:flex;justify-content:center;gap:4px;margin:9px 0 6px}
+.slot{width:42px;height:46px;border-radius:5px;background:#20262c;border:1px dashed #39424a;
+  position:relative;flex:0 0 auto}
+.slot:has(.tile){border-color:transparent}
+.slot .tile{font-size:20px}
+.slot .tile .v{font-size:9px}
+.slot.sel .tile{transform:translateY(-4px);box-shadow:0 3px 0 rgba(0,0,0,.35),inset 0 0 0 1.5px var(--copper)}
+.slot.xch .tile{opacity:.45;box-shadow:inset 0 0 0 2px var(--enamel)}
+
+#act{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 4px}
+button.main{background:var(--copper);color:#1a120a;border:0;border-radius:6px;
+  padding:9px 18px;font:600 15px/1 -apple-system,system-ui,Roboto,sans-serif}
+button.main:disabled{background:#3a3630;color:#6d6355}
+a.lnk{color:var(--dim);text-decoration:none;border-bottom:1px solid #3a424a;font-size:13px;cursor:pointer}
+a.lnk:active{color:var(--copper)}
+#subact{display:flex;justify-content:center;gap:14px;margin:6px 0 2px}
+#links{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+
+#status{text-align:center;font-size:12.5px;color:var(--dim);min-height:17px;margin:4px 0}
+#status b{color:var(--copper);font-weight:600}
+
+#modes,#sizes{display:flex;gap:4px;margin:6px 0}
+.mode{flex:1;text-align:center;padding:6px 2px;font-size:12px;border:1px solid var(--line);
+  border-radius:6px;background:var(--steel2);color:var(--dim)}
+.mode.on{background:var(--copper);color:#1a120a;border-color:var(--copper);font-weight:600}
+
+#bag{text-align:center;font-size:11.5px;color:var(--dim);margin:2px 0 0}
+
+.ov{position:fixed;inset:0;background:rgba(10,12,14,.93);display:none;align-items:center;
+  justify-content:center;z-index:50;padding:18px}
+.ov.on{display:flex}
+.card{background:var(--steel2);border:1px solid var(--line);border-radius:10px;padding:16px;
+  width:100%;max-width:330px}
+.card h3{margin:0 0 10px;font:600 15px/1.3 -apple-system,system-ui,Roboto,sans-serif;color:var(--text)}
+.card p{margin:0 0 12px;font-size:13px;color:var(--dim)}
+.card input,.card textarea{width:100%;background:#12161a;border:1px solid var(--line);color:var(--text);
+  border-radius:6px;padding:9px;font:14px -apple-system,system-ui,Roboto,sans-serif}
+.card textarea{height:110px;font:11px ui-monospace,Menlo,monospace}
+.cardbtns{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}
+#letters{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+#letters div{background:var(--ivory);color:var(--ink);border-radius:4px;text-align:center;
+  padding:8px 0;font:600 15px Georgia,"Noto Serif",serif}
+#pass{position:fixed;inset:0;background:#101316;display:none;align-items:center;justify-content:center;z-index:60}
+#pass.on{display:flex}
+#passin{text-align:center}
+#passin.flip{transform:rotate(180deg)}
+#accordCard.flip{transform:rotate(180deg)}
+#acYes{color:var(--copper);border-bottom-color:var(--copper)}
+#passin .who{font:600 20px/1.3 Georgia,"Noto Serif",serif;color:var(--copper);margin-bottom:6px}
+#passin .hint{font-size:13px;color:var(--dim)}
+#boot{text-align:center;color:var(--dim);font-size:13px;padding:40px 0}

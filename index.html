@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>15</title>
+<meta name="description" content="Jeu de lettres à deux, sur un seul téléphone ou contre l'ordinateur.">
+<meta name="theme-color" content="#14171a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="15">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icones/favicon.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="boot">Chargement du dictionnaire…</div>
+  <div id="game" style="display:none">
+    <div class="panel flip" id="pan1"><span class="pname" id="nm1">Nord<span class="w" id="w1"></span></span><span class="pscore" id="sc1">0</span></div>
+
+    <div id="playarea">
+      <div id="board"></div>
+      <div id="rackrow"></div>
+      <div id="act">
+        <button class="main" id="play" disabled>Jouer le mot</button>
+      </div>
+      <div id="subact">
+        <a class="lnk" id="recall">retirer</a>
+        <a class="lnk" id="mix">mélanger</a>
+        <a class="lnk" id="skip">passer</a>
+        <a class="lnk" id="exch">échanger</a>
+      </div>
+      <div id="status"></div>
+    </div>
+
+    <div class="panel" id="pan0"><span class="pname" id="nm0">Sud<span class="w" id="w0"></span></span><span class="pscore" id="sc0">0</span></div>
+    <div id="modes">
+      <div class="mode" data-m="duo">2 joueurs</div>
+      <div class="mode" data-m="interne">Interne</div>
+    </div>
+    <div id="bag"></div>
+    <div id="links">
+      <a class="lnk" id="newg">nouvelle partie</a>
+      <a class="lnk" id="undo">annuler</a>
+      <a class="lnk" id="save">sauvegarder</a>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ovName"><div class="card">
+  <h3>Nom du joueur</h3><input id="nameIn" maxlength="14" autocomplete="off">
+  <div class="cardbtns"><a class="lnk" data-close>annuler</a><a class="lnk" id="nameOk">enregistrer</a></div>
+</div></div>
+
+<div class="ov" id="ovBlank"><div class="card">
+  <h3>Quelle lettre pour le joker ?</h3><div id="letters"></div>
+  <div class="cardbtns"><a class="lnk" data-close>annuler</a></div>
+</div></div>
+
+<div class="ov" id="ovSave"><div class="card">
+  <h3>Sauvegarde</h3>
+  <p id="saveInfo"></p>
+  <div class="cardbtns" style="justify-content:space-between">
+    <a class="lnk" data-close>fermer</a>
+    <span style="display:flex;gap:14px">
+      <a class="lnk" id="loadFile">ouvrir un fichier</a>
+      <a class="lnk" id="dlFile">télécharger</a>
+    </span>
+  </div>
+  <input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+</div></div>
+
+<div class="ov" id="ovAccord"><div class="card" id="accordCard">
+  <h3 id="acT"></h3><p id="acB"></p>
+  <div class="cardbtns"><a class="lnk" id="acNo">refuser</a><a class="lnk" id="acYes">accepter</a></div>
+</div></div>
+
+<div class="ov" id="ovMsg"><div class="card">
+  <h3 id="msgT"></h3><p id="msgB"></p>
+  <div class="cardbtns"><a class="lnk" data-close>fermer</a></div>
+</div></div>
+
+<div id="pass"><div id="passin"><div class="who" id="passWho"></div><div class="hint">touchez l'écran pour voir votre jeu</div></div></div>
+
+<script src="moteur.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>
