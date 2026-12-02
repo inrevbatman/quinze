@@ -50,6 +50,22 @@ Le bouton « Partager le rapport » donne un compte rendu à recopier pour analy
 Bibliothèques dans `lib/` : `qrcode.js` (qrcode-generator 2.0.4, Kazuhiko Arase, licence MIT) pour dessiner
 les QR codes, `jsQR.js` (jsQR 1.4.0, licence Apache 2.0, voir `lib/LICENCE-jsQR.txt`) pour les lire.
 
+## Application native (dossier `appli/`)
+
+Le jeu en ligne ne peut pas relier les téléphones sans réseau ; l'application native le fait par Bluetooth.
+Elle embarque les mêmes fichiers (Capacitor 8) et ajoute un module natif « Reseau » :
+`appli/android/.../ReseauPlugin.java` et `appli/ios/App/App/ReseauPlugin.swift`, même API, mêmes UUID
+(service `6a1f0001-15a5-4c1e-9b1e-0d5a5e150015`, caractéristique `6a1f0002-…`), messages découpés en
+paquets (1er octet 1 = la suite arrive, 0 = dernier). L'hôte annonce la partie, les invités (3 au plus)
+s'y connectent, l'hôte relaie. Page d'essai : `appli/essai-bt.html` (lien « essai Bluetooth » dans l'appli).
+
+- **Android** : `cd appli && ANDROID_HOME=~/Android/Sdk npm run apk` →
+  `appli/android/app/build/outputs/apk/debug/app-debug.apk` (à installer à la main).
+- **iPhone** : pas de Mac ; `.github/workflows/iphone.yml` compile sur un Mac de GitHub. Sans secrets,
+  compilation de contrôle ; avec les secrets Apple (voir l'en-tête du fichier), envoi vers TestFlight.
+- `appli/www/` est refait par `npm run www` (copie des fichiers du jeu) ; ne pas le modifier à la main.
+- Le dictionnaire s'appelle `lex.dat` et non `.gz` : Android décompresse d'office les `.gz` embarqués.
+
 ## Publier une nouvelle version
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
 2. Changer `VERSION` dans `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
