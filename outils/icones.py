@@ -35,9 +35,10 @@ def icone(taille, part_tuile):
     return img.resize((taille, taille), Image.LANCZOS)
 
 
-DOSSIER.mkdir(exist_ok=True)
-icone(192, 0.78).save(DOSSIER / "icone-192.png")
-icone(512, 0.78).save(DOSSIER / "icone-512.png")
-icone(512, 0.62).save(DOSSIER / "icone-maskable-512.png")
-icone(180, 0.78).save(DOSSIER / "apple-touch-icon.png")
-icone(48, 0.86).save(DOSSIER / "favicon.png")
+if __name__ == "__main__":
+    DOSSIER.mkdir(exist_ok=True)
+    icone(192, 0.78).save(DOSSIER / "icone-192.png")
+    icone(512, 0.78).save(DOSSIER / "icone-512.png")
+    icone(512, 0.62).save(DOSSIER / "icone-maskable-512.png")
+    icone(180, 0.78).save(DOSSIER / "apple-touch-icon.png")
+    icone(48, 0.86).save(DOSSIER / "favicon.png")

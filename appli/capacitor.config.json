@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.inrevbatman.quinze",
+  "appName": "15",
+  "webDir": "www",
+  "android": { "backgroundColor": "#14171a" },
+  "ios": { "backgroundColor": "#14171a", "contentInset": "never" }
+}

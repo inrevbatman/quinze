@@ -24,7 +24,7 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `style.css` | Présentation |
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
-| `lex.txt.gz` | Dictionnaire (405 621 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py` |
+| `lex.dat` | Dictionnaire (405 621 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |
 | `manifest.webmanifest`, `icones/` | Installation sur l'écran d'accueil ; icônes refaites par `python3 outils/icones.py` |
 

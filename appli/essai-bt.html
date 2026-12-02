@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>15 — essai Bluetooth</title>
+<link rel="stylesheet" href="style.css">
+<style>
+#e{width:100%;max-width:420px;padding:10px 14px 30px}
+#e h1{font:600 19px/1.2 Georgia,"Noto Serif",serif;color:var(--copper);margin:6px 0 4px}
+#e h1 span{font:600 13px -apple-system,system-ui,Roboto,sans-serif;color:var(--dim)}
+#e h2{font:600 14px/1.3 -apple-system,system-ui,Roboto,sans-serif;color:var(--text);margin:16px 0 6px}
+#e p{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.rang{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.rang button{flex:1}
+button.sec{background:var(--steel2);color:var(--text);border:1px solid var(--line);border-radius:6px;
+  padding:9px 14px;font:600 14px/1 -apple-system,system-ui,Roboto,sans-serif}
+button.main,button.sec{min-height:42px}
+#e input{width:100%;background:#12161a;border:1px solid var(--line);color:var(--text);border-radius:6px;
+  padding:9px;font:15px -apple-system,system-ui,Roboto,sans-serif}
+.pair{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--steel2);
+  border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin:4px 0;font-size:14px}
+.pair .etat{color:var(--dim);font-variant-numeric:tabular-nums;font-size:13px}
+.pair.ok{border-color:var(--enamel)}
+.pair.ok .etat{color:#8fc3cf}
+.pair.ko{border-color:#7a3a2a}
+.pair.partie{cursor:pointer}
+.pair.partie:active{border-color:var(--copper)}
+#journal{background:#0f1215;border:1px solid var(--line);border-radius:6px;padding:8px;height:230px;overflow:auto;
+  font:11px/1.45 ui-monospace,Menlo,monospace;color:#b9b2a6;white-space:pre-wrap;word-break:break-all}
+.cache{display:none}
+</style>
+</head>
+<body>
+<div id="e">
+  <h1>Essai Bluetooth <span id="ver"></span></h1>
+  <p>Relie jusqu'à 4 téléphones par Bluetooth, sans Wi-Fi ni réseau mobile (le mode avion convient,
+     Bluetooth rallumé). Gardez les téléphones à quelques mètres les uns des autres.</p>
+
+  <div id="etapeNom">
+    <h2>Ce téléphone</h2>
+    <input id="nom" maxlength="12" placeholder="Prénom" autocomplete="off">
+    <div class="rang">
+      <button class="main" id="btHote">Héberger la partie</button>
+      <button class="sec" id="btInvite">Rejoindre</button>
+    </div>
+  </div>
+
+  <div id="etapeHote" class="cache">
+    <h2>Hôte : <span id="nomHote"></span></h2>
+    <p>La partie est annoncée : les autres téléphones la voient dans « Rejoindre ».</p>
+  </div>
+
+  <div id="etapeInvite" class="cache">
+    <h2>Invité : <span id="nomInvite"></span></h2>
+    <p id="aideInvite">Parties trouvées à proximité (touchez pour rejoindre) :</p>
+    <div id="parties"></div>
+  </div>
+
+  <div id="pairs"></div>
+
+  <div id="zoneMsg" class="cache">
+    <h2>Messages</h2>
+    <div class="rang">
+      <input id="txt" placeholder="Message à tous" autocomplete="off" style="flex:3">
+      <button class="sec" id="btEnvoi" style="flex:1">Envoyer</button>
+    </div>
+    <div class="rang"><button class="sec" id="btGros">Envoyer un gros message (2 Ko)</button></div>
+  </div>
+
+  <h2>Journal</h2>
+  <div class="rang">
+    <button class="sec" id="btRapport">Partager le rapport</button>
+    <button class="sec" id="btRecommencer">Recommencer</button>
+  </div>
+  <div id="journal"></div>
+  <p style="margin-top:12px">Essais : 1) relier les téléphones ; 2) envoyer des messages ; 3) verrouiller un téléphone
+     10 secondes puis le rouvrir ; 4) s'éloigner jusqu'à la coupure, puis revenir.</p>
+  <p><a class="lnk" href="index.html">retour au jeu</a></p>
+</div>
+<script src="lib/capacitor.js"></script>
+<script src="essai-bt.js"></script>
+</body>
+</html>

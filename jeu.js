@@ -14,9 +14,13 @@ function boot(){
   if(typeof DecompressionStream==="undefined"){
     document.getElementById("boot").textContent="Ce navigateur est trop ancien pour ce jeu.";return;
   }
-  fetch("lex.txt.gz")
+  fetch("lex.dat")
   .then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
   .then(function(buf){
+    // Certains serveurs (celui de l'application installée) décompressent déjà le fichier :
+    // on ne décompresse que si les octets commencent par la signature gzip (1F 8B).
+    var o=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+    if(o[0]!==0x1f||o[1]!==0x8b) return new TextDecoder().decode(buf);
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   })
   .then(function(txt){
@@ -538,7 +542,12 @@ boot();
     if(navigator.canShare&&navigator.canShare({files:[new File(["{}"],"15.json",{type:"application/json"})]}))
       dl.textContent="partager";
   }catch(e){}
-  if("serviceWorker" in navigator&&location.protocol!=="file:")
+  var natif=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+  if(natif){
+    // Dans l'application installée : lien vers l'essai Bluetooth, pas de service worker
+    var a=document.createElement("a");a.className="lnk";a.href="essai-bt.html";a.textContent="essai Bluetooth";
+    document.getElementById("links").appendChild(a);
+  } else if("serviceWorker" in navigator&&location.protocol!=="file:")
     navigator.serviceWorker.register("sw.js").catch(function(){});
   // Demande au téléphone de ne pas effacer la partie en cours pour faire de la place
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});

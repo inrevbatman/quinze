@@ -1,4 +1,4 @@
-"""Fabrique lex.txt.gz à partir du lexique des formes fléchies de Grammalecte (MPL 2.0).
+"""Fabrique lex.dat à partir du lexique des formes fléchies de Grammalecte (MPL 2.0).
 
 Usage : python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt
 Le lexique se télécharge sur https://grammalecte.net/ (« Lexique des formes fléchies »).
@@ -67,7 +67,7 @@ def encode(liste):
 if __name__ == "__main__":
     ens = mots(sys.argv[1]) | set(DEUX_LETTRES)
     liste = sorted(ens)
-    sortie = Path(__file__).resolve().parent.parent / "lex.txt.gz"
+    sortie = Path(__file__).resolve().parent.parent / "lex.dat"
     with gzip.GzipFile(sortie, "wb", compresslevel=9, mtime=0) as f:
         f.write(encode(liste).encode("ascii"))
     print(f"{len(liste)} mots, {sortie.stat().st_size // 1024} Ko -> {sortie}")
