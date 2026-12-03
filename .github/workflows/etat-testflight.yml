@@ -38,5 +38,8 @@ jobs:
                   ga = g["attributes"]
                   nb = get(f"betaGroups/{g['id']}/builds").get("data", [])
                   te = get(f"betaGroups/{g['id']}/betaTesters").get("data", [])
+                  for x in te:
+                      ta = x["attributes"]
+                      print(f"    TESTEUR état={ta.get('state')} type={ta.get('inviteType')} courriel={'oui' if ta.get('email') else 'non'}")
                   print(f"  GROUPE « {ga['name']} » interne={ga['isInternalGroup']} auto={ga.get('hasAccessToAllBuilds')} "
                         f"versions={len(nb)} testeurs={len(te)}")
