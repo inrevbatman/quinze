@@ -41,5 +41,5 @@ jobs:
                   for x in te:
                       ta = x["attributes"]
                       print(f"    TESTEUR état={ta.get('state')} type={ta.get('inviteType')} courriel={'oui' if ta.get('email') else 'non'}")
-                  print(f"  GROUPE « {ga['name']} » interne={ga['isInternalGroup']} auto={ga.get('hasAccessToAllBuilds')} "
+                  print(f"  GROUPE « {ga['name']} » interne={ga['isInternalGroup']} auto={ga.get('hasAccessToAllBuilds')} lienPublic={ga.get('publicLinkEnabled')} "
                         f"versions={len(nb)} testeurs={len(te)}")
