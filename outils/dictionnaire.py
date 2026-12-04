@@ -1,6 +1,7 @@
 """Fabrique lex.dat à partir du lexique des formes fléchies de Grammalecte (MPL 2.0).
 
 Usage : python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt
+        python3 outils/dictionnaire.py --ajouts   (ajoute seulement la liste AJOUTS au lex.dat existant)
 Le lexique se télécharge sur https://grammalecte.net/ (« Lexique des formes fléchies »).
 
 On garde les formes fléchies (conjugaisons, pluriels, féminins) des sous-dictionnaires commun,
@@ -21,6 +22,8 @@ DEUX_LETTRES = """AA AH AI AN AS AU AY BA BE BI BU CA CE CI DA DE DO DU EH EN ES
 HO IF IL IN JA JE KA LA LE LI LU MA ME MI MU NA NE NI NO NU OC OH OM ON OR OS OU PA PE PI PU QI RA RE RU SA
 SE SI SU TA TE TO TU UN US UT VA VE VS VU WU XI YA YE YO ZA ZE ZO""".split()
 LONGUEUR_MAX = 15
+# Mots ajoutés à la demande de Bruno (absents du lexique Grammalecte), sans accents, en majuscules.
+AJOUTS = """EWE""".split()
 
 
 def sans_accents(mot):
@@ -52,6 +55,15 @@ def mots(chemin):
     return garde
 
 
+def decode(texte):
+    out, prec = [], ""
+    for l in texte.split("\n"):
+        if l:
+            prec = prec[:ord(l[0]) - 48] + l[1:]
+            out.append(prec)
+    return out
+
+
 def encode(liste):
     """Un mot par ligne : caractère (48 + préfixe commun avec le mot précédent), puis la fin du mot."""
     lignes, prec = [], ""
@@ -65,9 +77,15 @@ def encode(liste):
 
 
 if __name__ == "__main__":
-    ens = mots(sys.argv[1]) | set(DEUX_LETTRES)
-    liste = sorted(ens)
     sortie = Path(__file__).resolve().parent.parent / "lex.dat"
+    if sys.argv[1] == "--ajouts":
+        ens = set(decode(gzip.decompress(sortie.read_bytes()).decode("ascii")))
+    else:
+        ens = mots(sys.argv[1]) | set(DEUX_LETTRES)
+    avant = len(ens)
+    ens |= set(AJOUTS)
+    liste = sorted(ens)
+    print(f"{len(liste) - avant} mot(s) ajouté(s)")
     with gzip.GzipFile(sortie, "wb", compresslevel=9, mtime=0) as f:
         f.write(encode(liste).encode("ascii"))
     print(f"{len(liste)} mots, {sortie.stat().st_size // 1024} Ko -> {sortie}")
