@@ -376,6 +376,11 @@ var B = null;               // plateau décodé
 var RACK = [];              // chevalet affiché (copie locale, réordonnable)
 var pending = [], sel = null, xchMode = false, xchSet = {}, attente = false;
 var maisonLocale = [];
+// pour oublierMot : un mot retiré de « mes mots » reste valable s'il compte encore dans la partie en cours
+function motEnJeu(w) {
+  if (G && (G.maison || []).indexOf(w) >= 0) return true;
+  return !!(ROLE === "invite" && V && (V.maison || []).concat(V.perso || []).indexOf(w) >= 0);
+}
 var finVue = null, voteVu = null;
 var debutTour = Date.now(), annonceVue = null, filme = false, minuteurAnnonce = null;
 var surveillance = false;
@@ -707,6 +712,7 @@ function brancheJeu() {
   $("exch").onclick = echanger;
   $("passerAbsent").onclick = function () { if (ROLE === "hote") hoteAction(G.tour, { t: "passe", n: G.n }); };
   $("nouvelle").onclick = function () { if (ROLE === "hote") hoteNouvellePartie(); };
+  $("mesMots").onclick = ouvrirMesMots;
   $("retirerVote").onclick = function () { if (V && V.vote && V.vote.de === V.moi) agit({ t: "retire" }); };
   $("quitter").onclick = function () {
     var enCours = V && V.phase === "jeu";

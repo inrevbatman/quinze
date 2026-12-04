@@ -22,7 +22,7 @@ function chargerLexique(ok,erreur){
     if(o[0]!==0x1f||o[1]!==0x8b) return new TextDecoder().decode(buf);
     return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
   })
-  .then(function(txt){TRIE=buildTrie(decodeLex(txt));mesMots().forEach(ajouteMot);ok();})
+  .then(function(txt){TRIE=buildTrie(decodeLex(txt));mesMots().forEach(function(w){if(isWord(TRIE,w))DEJA_DANS_LEX[w]=1;else ajouteMot(w);});ok();})
   .catch(function(){erreur("Dictionnaire illisible.");});
 }
 /* Mots acceptés d'un commun accord : ajoutés au dictionnaire le temps de la partie. */
@@ -31,6 +31,7 @@ function retireMot(w){if(mesMots().indexOf(w)>=0)return;var n=trieNode(TRIE,w);i
 
 /* Mots ajoutés pour de bon au dictionnaire (choisis en fin de partie), gardés sur ce téléphone. */
 var CLE_MES_MOTS="15.mesmots", MES_MOTS=null;
+var DEJA_DANS_LEX={};  // mots ajoutés qui sont depuis entrés dans lex.dat : ne jamais les retirer
 function mesMots(){
   if(MES_MOTS)return MES_MOTS;
   try{var l=JSON.parse(localStorage.getItem(CLE_MES_MOTS));MES_MOTS=Array.isArray(l)?l:[];}catch(e){MES_MOTS=[];}
@@ -39,8 +40,43 @@ function mesMots(){
 function garderMots(liste){
   var m=mesMots();
   liste.forEach(function(w){if(m.indexOf(w)<0)m.push(w);ajouteMot(w);});
-  m.sort();
-  try{localStorage.setItem(CLE_MES_MOTS,JSON.stringify(m));}catch(e){}
+  m.sort();ecritMesMots();
+}
+function ecritMesMots(){try{localStorage.setItem(CLE_MES_MOTS,JSON.stringify(mesMots()));}catch(e){}}
+/* Retire un mot de la liste ; il quitte le dictionnaire, sauf s'il vaut encore pour la partie en cours
+   (motEnJeu, fourni par la page) ou s'il fait partie de lex.dat. */
+function oublierMot(w){
+  var m=mesMots(),k=m.indexOf(w);if(k<0)return;
+  m.splice(k,1);ecritMesMots();
+  if(DEJA_DANS_LEX[w]||(typeof motEnJeu==="function"&&motEnJeu(w)))return;
+  retireMot(w);
+}
+/* Liste « mes mots » : les mots ajoutés au dictionnaire de ce téléphone, avec de quoi les retirer. */
+function ouvrirMesMots(){
+  var vieux=document.getElementById("ovMesMots");if(vieux)vieux.parentNode.removeChild(vieux);
+  var ov=document.createElement("div");ov.className="ov on";ov.id="ovMesMots";
+  ov.innerHTML='<div class="card"><h3>Mes mots</h3><p></p><div class="listeMots"></div>'+
+    '<div class="cardbtns"><a class="lnk" data-fermer>fermer</a></div></div>';
+  var zone=ov.querySelector(".listeMots"), aide=ov.querySelector("p");
+  zone.style.cssText="max-height:50vh;overflow-y:auto;margin:0 0 4px";
+  function remplis(){
+    var m=mesMots();zone.innerHTML="";
+    aide.textContent=m.length
+      ? "Mots ajoutés au dictionnaire de ce téléphone en fin de partie ("+m.length+")."
+      : "Aucun mot ajouté pour l'instant. En fin de partie, le jeu propose de garder les mots acceptés pendant la partie.";
+    m.forEach(function(w){
+      var l=document.createElement("div");
+      l.style.cssText="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line)";
+      var t=document.createElement("span");t.textContent=w;
+      t.style.cssText="font:600 15px/1 Georgia,serif;letter-spacing:1px;color:var(--text)";
+      var a=document.createElement("a");a.className="lnk";a.textContent="retirer";
+      a.onclick=function(){oublierMot(w);remplis();};
+      l.appendChild(t);l.appendChild(a);zone.appendChild(l);
+    });
+  }
+  remplis();
+  ov.querySelector("[data-fermer]").onclick=function(){ov.parentNode.removeChild(ov);};
+  document.body.appendChild(ov);
 }
 /* Fin de partie : propose d'ajouter au dictionnaire les mots acceptés pendant la partie.
    Chaque mot se coche d'un toucher ; rien n'est coché d'office. */

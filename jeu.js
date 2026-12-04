@@ -307,6 +307,7 @@ function passScreen(){
 
 /* ================= mots acceptés d'un commun accord ================= */
 var addHouse=ajouteMot, dropHouse=retireMot;
+function motEnJeu(w){return !!(S&&S.house&&S.house.indexOf(w)>=0);}  // pour oublierMot
 function applyHouse(list){
   var cur=S.house||[];
   for(var i=0;i<cur.length;i++)dropHouse(cur[i]);
@@ -433,6 +434,7 @@ function start(){
   say(S.over?"partie terminée":"à vous de jouer");
 
   document.getElementById("play").onclick=doPlay;
+  document.getElementById("mesmots").onclick=ouvrirMesMots;
   document.getElementById("recall").onclick=recallAll;
   document.getElementById("mix").onclick=function(){
     var r=rackList(S.turn);shuffle(r);
