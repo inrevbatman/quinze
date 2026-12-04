@@ -476,7 +476,7 @@ function start(){
     rd.readAsText(f);
   };
   var ms=document.querySelectorAll(".mode");
-  for(var i=0;i<ms.length;i++)ms[i].onclick=(function(m){return function(){
+  for(var i=0;i<ms.length;i++)if(ms[i].dataset.m)ms[i].onclick=(function(m){return function(){
     if(S.mode===m)return;
     S.mode=m;render();
     if(isAI()&&S.turn===1)aiTurn();
