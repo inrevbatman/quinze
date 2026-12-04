@@ -34,6 +34,10 @@ button:disabled{opacity:.45}
 .jr.absent .n::after{content:" · absent";color:var(--dim);font-weight:400}
 #info{text-align:center;font-size:12px;color:var(--dim);min-height:16px;margin:2px 0 0}
 #alerte{text-align:center;font-size:12.5px;color:#e0a070;min-height:0;margin:3px 0}
+#annonce{text-align:center;font-size:13px;color:#f0c08a;background:#2a2016;border:1px solid var(--copper-lo);
+  border-radius:6px;padding:6px 8px;margin:4px 0}
+#relance{text-align:center;font:600 16px/1.3 Georgia,"Noto Serif",serif;color:var(--copper);margin:4px 0;
+  animation:pulse 1.6s infinite}
 #basjeu{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
 .attente{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--copper);margin-right:6px;
   animation:pulse 1.2s infinite}
@@ -82,6 +86,8 @@ button:disabled{opacity:.45}
   <div class="ecran" id="eJeu">
     <div id="joueurs"></div>
     <div id="alerte"></div>
+    <div id="annonce" style="display:none"></div>
+    <div id="relance" style="display:none">T'attends quoi pour jouer ?</div>
     <div id="playarea">
       <div id="board"></div>
       <div id="rackrow"></div>
@@ -97,6 +103,7 @@ button:disabled{opacity:.45}
     </div>
     <div id="bag"></div>
     <div id="basjeu">
+      <a class="lnk" id="retirerVote" style="display:none">retirer ma proposition</a>
       <a class="lnk" id="passerAbsent" style="display:none"></a>
       <a class="lnk" id="nouvelle" style="display:none">nouvelle partie</a>
       <a class="lnk" id="quitter">quitter</a>

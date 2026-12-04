@@ -137,8 +137,13 @@ function placeTile(idx,r,c){
 function pullBack(r,c){
   for(var i=0;i<pending.length;i++){
     if(pending[i].r===r&&pending[i].c===c){
-      S.racks[S.turn][pending[i].idx]=pending[i].blank?"?":pending[i].L;
-      pending.splice(i,1);render();showPending();return true;
+      var p=pending.splice(i,1)[0], rack=S.racks[S.turn], k=p.idx;
+      if(rack[k]){ // sa case a été reprise (rangement, mélange) : première case libre
+        for(var j=0;j<RACK_SIZE;j++)if(!rack[j]&&!pending.some(function(q){return q.idx===j})){k=j;break;}
+        if(rack[k])for(j=0;j<RACK_SIZE;j++)if(!rack[j]){k=j;break;}
+      }
+      rack[k]=p.blank?"?":p.L;
+      render();showPending();return true;
     }
   }
   return false;
@@ -160,12 +165,18 @@ function wire(){
     if(busy||S.over)return;
     var sl=e.target.closest?e.target.closest(".slot"):null;
     if(!sl)return;
-    var idx=+sl.dataset.idx;
-    if(S.racks[S.turn][idx]===null||S.racks[S.turn][idx]===undefined)return;
-    if(xchMode){ if(xchSet[idx])delete xchSet[idx];else xchSet[idx]=1; render(); return; }
+    var idx=+sl.dataset.idx, rack=S.racks[S.turn];
+    if(xchMode){ if(rack[idx]){ if(xchSet[idx])delete xchSet[idx];else xchSet[idx]=1; } render(); return; }
+    // rangement : une lettre choisie puis une autre case du chevalet = elles échangent leur place
+    if(sel!==null&&sel!==idx){
+      var t=rack[idx];rack[idx]=rack[sel];rack[sel]=t;
+      for(var i=0;i<pending.length;i++){if(pending[i].idx===idx)pending[i].idx=sel;else if(pending[i].idx===sel)pending[i].idx=idx;}
+      sel=null;render();showPending();return;
+    }
+    if(rack[idx]===null||rack[idx]===undefined)return;
     sel=(sel===idx)?null:idx;
     render();
-    if(sel===null)showPending(); else say("touchez la case où poser la lettre");
+    if(sel===null)showPending(); else say("touchez une case du plateau, ou une autre case du chevalet pour ranger");
   });
   boardEl.addEventListener("click",function(e){
     if(busy||S.over)return;

@@ -83,7 +83,7 @@ function present(j) { return !!j.lien; }
 function vueDe(s) {
   return { t: "etat", proto: PROTO, id: G.id, phase: G.phase, n: G.n, moi: s, tour: G.tour,
     hote: G.joueurs[0].nom, plateau: codePlateau(G.plateau), pioche: G.pioche.length, dernier: G.dernier,
-    maison: G.maison, info: G.info, fin: G.fin,
+    maison: G.maison, info: G.info, fin: G.fin, annonce: G.annonce || null,
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
     vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui } : null };
@@ -129,7 +129,9 @@ function hoteCoupe(id) {
 function hoteMessage(id, m) {
   if (m.t === "salut") return hoteSalut(id, m);
   var s = placeDuLien(id);
-  if (s >= 0 && G.joueurs[s].lien === id) hoteAction(s, m);
+  if (s < 0 || G.joueurs[s].lien !== id) return;
+  if (m.t === "capture") return hoteCapture(s, m);
+  hoteAction(s, m);
 }
 function hoteSalut(id, m) {
   if (m.proto !== PROTO) return envoie(id, { t: "refus", msg: "Vos deux applis n'ont pas la même version : mettez-les à jour." });
@@ -145,6 +147,16 @@ function hoteSalut(id, m) {
   j.lien = id;
   j.nom = String(m.nom || "Joueur").slice(0, 12);
   LIENS[id] = m.pid;
+  diffuse();
+}
+
+function hoteCapture(s, m) {
+  if (G.phase === "salon") return;
+  var nom = G.joueurs[s].nom;
+  var t = m.type === "film" ? (m.actif ? nom + " filme son écran (son chevalet est caché)" : nom + " a arrêté de filmer son écran")
+                             : nom + " a fait une capture d'écran";
+  G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "📸 " + t };
+  G.info = t;
   diffuse();
 }
 
@@ -174,6 +186,12 @@ function hoteAction(s, m) {
     if (!G.vote || G.vote.votants.indexOf(s) < 0) return;
     G.vote.oui[s] = !!m.oui;
     return verifieVote();
+  }
+  if (m.t === "retire") {
+    if (!G.vote || G.vote.de !== s) return;
+    G.info = G.joueurs[s].nom + " retire sa proposition (" + G.vote.mots.join(", ") + ")";
+    G.vote = null;
+    return diffuse();
   }
   if (s !== G.tour || G.vote) return;
   var j = G.joueurs[s];
@@ -359,7 +377,39 @@ var RACK = [];              // chevalet affiché (copie locale, réordonnable)
 var pending = [], sel = null, xchMode = false, xchSet = {}, attente = false;
 var maisonLocale = [];
 var finVue = null, voteVu = null;
+var debutTour = Date.now(), annonceVue = null, filme = false, minuteurAnnonce = null;
+var surveillance = false;
+var DELAI_RELANCE = 3 * 60 * 1000;
+setInterval(function () {
+  var lent = V && V.phase === "jeu" && V.tour === V.moi && !V.vote && !attente && Date.now() - debutTour > DELAI_RELANCE;
+  $("relance").style.display = lent ? "" : "none";
+}, 2000);
+function montreAnnonce(t) {
+  var a = $("annonce");
+  a.textContent = t; a.style.display = "";
+  if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+  clearTimeout(minuteurAnnonce);
+  minuteurAnnonce = setTimeout(function () { a.style.display = "none"; }, 8000);
+}
 
+/* Nouveau chevalet reçu : on garde à leur place les lettres qu'on avait rangées, et les nouvelles
+   lettres prennent les cases libres. */
+function fusionneChevalet(local, recu) {
+  if (local.length !== RACK_SIZE) return recu.slice();
+  var reste = recu.filter(Boolean), out = [];
+  for (var i = 0; i < RACK_SIZE; i++) {
+    var k = local[i] ? reste.indexOf(local[i]) : -1;
+    if (k >= 0) { out.push(local[i]); reste.splice(k, 1); } else out.push(null);
+  }
+  for (var j = 0; j < RACK_SIZE && reste.length; j++) if (!out[j]) out[j] = reste.shift();
+  return out;
+}
+function caseLibre(idx) {          // case du chevalet où ranger une lettre reprise du plateau
+  if (!RACK[idx]) return idx;
+  for (var i = 0; i < RACK_SIZE; i++) if (!RACK[i] && !pending.some(function (p) { return p.idx === i; })) return i;
+  for (var j = 0; j < RACK_SIZE; j++) if (!RACK[j]) return j;
+  return idx;
+}
 function memesLettres(a, b) {
   var x = a.filter(Boolean).sort().join(""), y = b.filter(Boolean).sort().join("");
   return x === y;
@@ -377,8 +427,7 @@ function recoitVue(v) {
   var nouveauTour = !ancien || ancien.n !== v.n || ancien.id !== v.id;
   if (nouveauTour) {
     pending = []; sel = null; xchMode = false; xchSet = {}; attente = false;
-    var plein = RACK.slice();
-    RACK = memesLettres(plein, v.chevalet) && RACK.length === RACK_SIZE ? RACK : v.chevalet.slice();
+    RACK = fusionneChevalet(RACK, v.chevalet);
   } else {
     // même tour (arrivée, départ, vote) : on garde les lettres posées en cours
     var dispo = RACK.slice();
@@ -388,11 +437,24 @@ function recoitVue(v) {
   if (!v.vote) attente = false;
 
   if (v.phase === "salon") return afficheSalon();
+  if (!surveillance) {
+    surveillance = true;
+    R.surveillerCaptures({ oui: true }).then(function (r) { if (r && r.film) { filme = true; rendu(); } }).catch(function () {});
+  }
   montre("eJeu");
   rendu();
+  if (monTour() && pending.length) apercu();   // ex. après un vote retiré ou refusé : on remontre le mot posé
 
   if (v.tour === v.moi && v.phase === "jeu" && (nouveauTour || (ancien && ancien.tour !== v.tour))) {
     if (navigator.vibrate) navigator.vibrate(150);
+    debutTour = Date.now();
+  }
+  if (v.vote) debutTour = Date.now();      // le temps d'un vote ne compte pas
+  // annonce (capture d'écran…) : affichée sur tous les téléphones
+  // (pas à la toute première vue reçue, pour ne pas ressortir une vieille annonce en arrivant)
+  if (v.annonce && (!annonceVue || annonceVue.id !== v.id || annonceVue.k !== v.annonce.k)) {
+    if (ancien) montreAnnonce(v.annonce.msg);
+    annonceVue = { id: v.id, k: v.annonce.k };
   }
   // vote : demandé aux autres joueurs présents
   var cleVote = v.vote ? v.n + ":" + v.vote.mots.join(",") : null;
@@ -490,7 +552,7 @@ function rendu() {
   for (var k = 0; k < RACK_SIZE; k++) {
     var sl = document.createElement("div"); sl.className = "slot"; sl.dataset.idx = k;
     var L = RACK[k];
-    if (L && V.phase !== "fin") {
+    if (L && V.phase !== "fin" && !filme) {
       sl.appendChild(tuile(L === "?" ? " " : L, L === "?"));
       if (sel === k) sl.className += " sel";
       if (xchSet[k]) sl.className += " xch";
@@ -514,7 +576,8 @@ function rendu() {
   $("bag").textContent = V.pioche + " tuile" + (V.pioche > 1 ? "s" : "") + " dans la pioche";
   $("info").textContent = V.info || "";
 
-  if (V.phase === "fin") dit("partie terminée");
+  if (filme) dit("chevalet caché : l'écran est filmé ou recopié");
+  else if (V.phase === "fin") dit("partie terminée");
   else if (V.vote) dit(V.vote.de === V.moi ? "vote des autres joueurs en cours…" : "vote en cours : " + V.vote.mots.join(", "));
   else if (attente) dit("coup envoyé…");
   else if (monTour()) { if (!pending.length && sel === null && !xchMode) dit("<b>À vous de jouer</b>"); }
@@ -526,6 +589,7 @@ function rendu() {
   pa.style.display = ROLE === "hote" && absent ? "" : "none";
   if (absent) pa.textContent = "passer le tour de " + V.joueurs[V.tour].nom;
   $("nouvelle").style.display = ROLE === "hote" && V.phase === "fin" ? "" : "none";
+  $("retirerVote").style.display = V.vote && V.vote.de === V.moi ? "" : "none";
 }
 function dit(html) { $("status").innerHTML = html; }
 function echappe(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
@@ -533,7 +597,7 @@ function alerte(t) { $("alerte").textContent = t; }
 function direErreur(t) { attente = false; rendu(); dit(echappe(t)); }
 
 function apercu() {
-  if (!pending.length) { if (monTour()) dit("<b>À vous de jouer</b>"); return; }
+  if (!pending.length) { if (monTour()) dit("<b>À vous de jouer</b>"); else if (V) rendu(); return; }
   var v = validatePlacement(B, pending.map(function (p) { return { r: p.r, c: p.c, L: p.L, blank: p.blank }; }), TRIE);
   if (v.ok) dit(v.words.join(" · ") + " — <b>" + v.score + "</b> points");
   else dit(echappe(v.msg));
@@ -554,8 +618,9 @@ function pose(idx, r, c) {
 }
 function reprend(r, c) {
   for (var i = 0; i < pending.length; i++) if (pending[i].r === r && pending[i].c === c) {
-    RACK[pending[i].idx] = pending[i].blank ? "?" : pending[i].L;
-    pending.splice(i, 1); rendu(); apercu(); return;
+    var p = pending.splice(i, 1)[0];
+    RACK[caseLibre(p.idx)] = p.blank ? "?" : p.L;
+    rendu(); apercu(); return;
   }
 }
 function retireTout() {
@@ -602,11 +667,18 @@ function brancheJeu() {
     var sl = e.target.closest ? e.target.closest(".slot") : null;
     if (!sl) return;
     var idx = +sl.dataset.idx;
+    if (xchMode) { if (RACK[idx]) { if (xchSet[idx]) delete xchSet[idx]; else xchSet[idx] = 1; } return rendu(); }
+    // Rangement du chevalet, à tout moment : une lettre choisie puis une autre case = elles échangent leur place.
+    if (sel !== null && sel !== idx) {
+      var t = RACK[idx]; RACK[idx] = RACK[sel]; RACK[sel] = t;
+      pending.forEach(function (p) { if (p.idx === idx) p.idx = sel; else if (p.idx === sel) p.idx = idx; });
+      sel = null; rendu(); return apercu();
+    }
     if (!RACK[idx]) return;
-    if (xchMode) { if (xchSet[idx]) delete xchSet[idx]; else xchSet[idx] = 1; return rendu(); }
     sel = sel === idx ? null : idx;
     rendu();
-    if (sel === null) apercu(); else if (monTour()) dit("touchez la case où poser la lettre");
+    if (sel === null) apercu();
+    else dit(monTour() ? "touchez une case du plateau, ou une autre case du chevalet pour ranger" : "touchez une autre case du chevalet pour ranger la lettre");
   });
   boardEl.addEventListener("click", function (e) {
     if (!monTour()) return;
@@ -632,6 +704,7 @@ function brancheJeu() {
   $("exch").onclick = echanger;
   $("passerAbsent").onclick = function () { if (ROLE === "hote") hoteAction(G.tour, { t: "passe", n: G.n }); };
   $("nouvelle").onclick = function () { if (ROLE === "hote") hoteNouvellePartie(); };
+  $("retirerVote").onclick = function () { if (V && V.vote && V.vote.de === V.moi) agit({ t: "retire" }); };
   $("quitter").onclick = function () {
     var enCours = V && V.phase === "jeu";
     var texte = ROLE === "hote"
@@ -703,6 +776,7 @@ function quitte() {
   if (G) (G.maison || []).forEach(retireMot);
   G = null;
   R.ecranAllume({ oui: false }).catch(function () {});
+  if (surveillance) { surveillance = false; filme = false; R.surveillerCaptures({ oui: false }).catch(function () {}); }
   R.arreter().catch(function () {});
   accueil();
 }
@@ -726,6 +800,13 @@ function evenements() {
   R.addListener("relie", function (e) { if (ROLE === "hote") hoteRelie(e.id); else if (ROLE === "invite") inviteRelie(e.id); });
   R.addListener("coupe", function (e) { if (ROLE === "hote") hoteCoupe(e.id); else if (ROLE === "invite") inviteCoupe(e.id); });
   R.addListener("trouve", function (e) { if (ROLE === "invite") inviteTrouve(e); });
+  R.addListener("capture", function (e) {
+    if (!V || V.phase === "salon") return;
+    if (e.type === "film") { filme = !!e.actif; rendu(); }
+    var m = { t: "capture", type: e.type, actif: !!e.actif };
+    if (ROLE === "hote") hoteCapture(V.moi, m);
+    else if (HOTE) envoie(HOTE, m);
+  });
   R.addListener("message", function (e) {
     var m;
     try { m = JSON.parse(e.texte); } catch (x) { return; }

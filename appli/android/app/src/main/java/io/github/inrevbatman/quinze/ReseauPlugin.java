@@ -350,6 +350,61 @@ public class ReseauPlugin extends Plugin {
         });
     }
 
+    // ---- Captures d'écran pendant une partie à plusieurs ----
+    // Android 14+ : on les signale (événement « capture »), la page les annonce à toute la table.
+    // Android 13 et moins : impossible de les repérer, on les bloque (image noire, FLAG_SECURE).
+    // Android 15+ : on signale aussi quand l'écran est filmé (événement « capture », type « film »).
+    private Object rappelCapture = null;
+    private Object rappelFilm = null;
+
+    @PluginMethod
+    public void surveillerCaptures(PluginCall call) {
+        boolean oui = Boolean.TRUE.equals(call.getBoolean("oui", true));
+        getActivity().runOnUiThread(() -> {
+            android.app.Activity a = getActivity();
+            JSObject o = new JSObject();
+            if (Build.VERSION.SDK_INT >= 34) {
+                if (oui && rappelCapture == null) {
+                    android.app.Activity.ScreenCaptureCallback cb = () -> {
+                        JSObject e = new JSObject();
+                        e.put("type", "photo");
+                        notifyListeners("capture", e);
+                    };
+                    a.registerScreenCaptureCallback(a.getMainExecutor(), cb);
+                    rappelCapture = cb;
+                } else if (!oui && rappelCapture != null) {
+                    a.unregisterScreenCaptureCallback((android.app.Activity.ScreenCaptureCallback) rappelCapture);
+                    rappelCapture = null;
+                }
+                o.put("mode", "annonce");
+            } else {
+                if (oui) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                o.put("mode", "bloque");
+            }
+            if (Build.VERSION.SDK_INT >= 35) {
+                WindowManager wm = a.getWindowManager();
+                if (oui && rappelFilm == null) {
+                    java.util.function.Consumer<Integer> cb = etat -> {
+                        JSObject e = new JSObject();
+                        e.put("type", "film");
+                        e.put("actif", etat == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+                        notifyListeners("capture", e);
+                    };
+                    int etat = wm.addScreenRecordingCallback(a.getMainExecutor(), cb);
+                    rappelFilm = cb;
+                    o.put("film", etat == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+                } else if (!oui && rappelFilm != null) {
+                    @SuppressWarnings("unchecked")
+                    java.util.function.Consumer<Integer> cb = (java.util.function.Consumer<Integer>) rappelFilm;
+                    wm.removeScreenRecordingCallback(cb);
+                    rappelFilm = null;
+                }
+            }
+            call.resolve(o);
+        });
+    }
+
     @PluginMethod
     public void partager(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_SEND);

@@ -22,7 +22,8 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         CAPPluginMethod(name: "envoyer", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "arreter", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ecranAllume", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "partager", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "partager", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "surveillerCaptures", returnType: CAPPluginReturnPromise)
     ]
 
     static let service = CBUUID(string: "6A1F0001-15A5-4C1E-9B1E-0D5A5E150015")
@@ -218,6 +219,38 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
             a.popoverPresentationController?.sourceView = vc.view
             vc.present(a, animated: true)
             call.resolve()
+        }
+    }
+
+    // MARK: captures d'écran pendant une partie à plusieurs
+    // iOS ne permet pas de les bloquer : on les signale (événement « capture »), la page les annonce
+    // à toute la table ; l'enregistrement ou la recopie de l'écran est signalé aussi (type « film »).
+    private var obsPhoto: NSObjectProtocol?
+    private var obsFilm: NSObjectProtocol?
+
+    private func ecranFilme() -> Bool {
+        return bridge?.viewController?.view.window?.windowScene?.screen.isCaptured ?? false
+    }
+
+    @objc func surveillerCaptures(_ call: CAPPluginCall) {
+        let oui = call.getBool("oui") ?? true
+        DispatchQueue.main.async {
+            let nc = NotificationCenter.default
+            if oui && self.obsPhoto == nil {
+                self.obsPhoto = nc.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { [weak self] _ in
+                    self?.notifyListeners("capture", data: ["type": "photo"])
+                }
+                self.obsFilm = nc.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                    guard let self = self else { return }
+                    self.notifyListeners("capture", data: ["type": "film", "actif": self.ecranFilme()])
+                }
+            } else if !oui {
+                if let o = self.obsPhoto { nc.removeObserver(o) }
+                if let o = self.obsFilm { nc.removeObserver(o) }
+                self.obsPhoto = nil
+                self.obsFilm = nil
+            }
+            call.resolve(["mode": "annonce", "film": self.ecranFilme()])
         }
     }
 
