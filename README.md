@@ -51,6 +51,10 @@ Mots ajoutés à la main (absents du lexique) : liste `AJOUTS` de `outils/dictio
 `python3 outils/dictionnaire.py --ajouts` les ajoute au `lex.dat` existant.
 
 Un mot absent reste jouable si l'autre joueur l'accepte (« accord ») : il vaut alors jusqu'à la fin de la partie.
+En fin de partie, le jeu propose d'ajouter pour de bon au dictionnaire du téléphone les mots acceptés
+pendant la partie (rien n'est coché d'office). Ces mots sont gardés dans `localStorage` (clé `15.mesmots`) et
+ajoutés au dictionnaire à chaque chargement (`lexique.js`). À plusieurs, chaque téléphone choisit pour lui ;
+l'hôte, qui vérifie les coups, envoie aux autres ses propres mots ajoutés le temps de la partie.
 
 ## Essai de connexion entre téléphones
 `essai.html` (en ligne : https://inrevbatman.github.io/quinze/essai.html) prépare le jeu à plusieurs téléphones

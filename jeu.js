@@ -269,6 +269,7 @@ function finish(outp){
   msg("Partie terminée", w<0?"Égalité, "+S.scores[0]+" partout."
     :S.names[w]+" l'emporte "+Math.max(S.scores[0],S.scores[1])+" à "+Math.min(S.scores[0],S.scores[1])+".");
   say("partie terminée");
+  proposerMots(S.house);
 }
 function aiTurn(){
   busy=true;render();say("<b>"+S.names[1]+"</b> réfléchit…");

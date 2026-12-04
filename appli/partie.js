@@ -83,7 +83,7 @@ function present(j) { return !!j.lien; }
 function vueDe(s) {
   return { t: "etat", proto: PROTO, id: G.id, phase: G.phase, n: G.n, moi: s, tour: G.tour,
     hote: G.joueurs[0].nom, plateau: codePlateau(G.plateau), pioche: G.pioche.length, dernier: G.dernier,
-    maison: G.maison, info: G.info, fin: G.fin, annonce: G.annonce || null,
+    maison: G.maison, perso: mesMots(), info: G.info, fin: G.fin, annonce: G.annonce || null,
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
     vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui } : null };
@@ -421,8 +421,10 @@ function recoitVue(v) {
   B = decodePlateau(v.plateau);
   if (ROLE === "invite") {
     // on n'ajoute (et ne retirera) que les mots votés absents de notre dictionnaire
-    maisonLocale = maisonLocale.filter(function (w) { if (v.maison.indexOf(w) >= 0) return true; retireMot(w); return false; });
-    v.maison.forEach(function (w) { if (!isWord(TRIE, w)) { ajouteMot(w); maisonLocale.push(w); } });
+    // (avec les mots que l'hôte a ajoutés pour de bon à son dictionnaire : c'est lui qui vérifie les coups)
+    var valables = v.maison.concat(v.perso || []);
+    maisonLocale = maisonLocale.filter(function (w) { if (valables.indexOf(w) >= 0) return true; retireMot(w); return false; });
+    valables.forEach(function (w) { if (!isWord(TRIE, w)) { ajouteMot(w); maisonLocale.push(w); } });
   }
   var nouveauTour = !ancien || ancien.n !== v.n || ancien.id !== v.id;
   if (nouveauTour) {
@@ -466,6 +468,7 @@ function recoitVue(v) {
   if (v.phase === "fin" && finVue !== v.id + ":" + v.n) {
     finVue = v.id + ":" + v.n;
     message("Partie terminée", v.fin);
+    proposerMots(v.maison);     // chacun choisit les mots à garder dans le dictionnaire de son téléphone
   }
 }
 
