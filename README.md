@@ -24,7 +24,7 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `style.css` | Présentation |
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
-| `lex.dat` | Dictionnaire (405 622 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
+| `lex.dat` | Dictionnaire (379 574 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |
 | `manifest.webmanifest`, `icones/` | Installation sur l'écran d'accueil ; icônes refaites par `python3 outils/icones.py` |
 
@@ -35,8 +35,18 @@ orthographe classique comme réformée (1990), sans les noms propres, sigles, ab
 mots composés ni le vocabulaire « étendu » (néologismes rares). Les accents sont retirés.
 Les mots de deux lettres suivent la liste habituelle des jeux de lettres (QI, ZA, KA, WU…).
 
-Pour le refaire avec une nouvelle version du lexique : télécharger le « Lexique des formes fléchies »
-sur grammalecte.net, puis `python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt`.
+Grammalecte étant un correcteur, il connaît aussi des mots étrangers cités (GOOD, SAME, MADE…),
+des morceaux de locutions (VITAE, PRIORI) et de l'argot Internet (LOL). Depuis le 04/12/2026, on ne garde
+que les mots attestés par un dictionnaire : la forme ou son lemme doit venir, dans Morphalou 3.1
+(ATILF-CNRS, https://www.ortolang.fr/market/lexicons/morphalou, licence LGPL-LR), du TLF (Trésor de la
+langue française) ou du DELA. Exceptions : les mots récents d'origine française, sans marque (néologisme,
+rare, régional…) et assez courants (COURRIEL, BIODIVERSITE), et une liste `REPRISES` d'emprunts courants
+des dictionnaires usuels (BLOG, WEEKEND, MANGA, SELFIE…). Environ 26 000 formes ont été écartées
+(surtout régionalismes belges, suisses, québécois, africains, néologismes et mots étrangers).
+
+Pour le refaire avec une nouvelle version : télécharger le « Lexique des formes fléchies » sur
+grammalecte.net et Morphalou 3.1 (format CSV « tout en un ») sur ortolang.fr, puis
+`python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt Morphalou3.1_CSV.csv`.
 Mots ajoutés à la main (absents du lexique) : liste `AJOUTS` de `outils/dictionnaire.py` ;
 `python3 outils/dictionnaire.py --ajouts` les ajoute au `lex.dat` existant.
 
