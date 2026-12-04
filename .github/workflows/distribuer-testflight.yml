@@ -1,0 +1,20 @@
+# Distribue à la main un build déjà envoyé (ajout aux groupes externes + soumission à Apple).
+name: Distribuer TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Numéro de build (ex. 4)"
+        required: true
+jobs:
+  distribuer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q pyjwt cryptography requests
+      - run: python .github/scripts/testflight.py ${{ inputs.build }}

@@ -71,3 +71,18 @@ jobs:
             -exportOptionsPlist build/export.plist -exportPath build/envoi $AUTH | tail -40
           test "${PIPESTATUS[0]}" = 0
           rm -f ~/cles/AuthKey.p8
+
+  # Ajout aux testeurs externes et soumission à Apple, à chaque version (accord de Bruno du 04/12/2026).
+  testflight:
+    needs: iphone
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q pyjwt cryptography requests
+      - run: python .github/scripts/testflight.py ${{ github.run_number }}
+
