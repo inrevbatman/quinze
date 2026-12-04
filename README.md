@@ -59,6 +59,11 @@ Elle embarque les mêmes fichiers (Capacitor 8) et ajoute un module natif « Res
 paquets (1er octet 1 = la suite arrive, 0 = dernier). L'hôte annonce la partie, les invités (3 au plus)
 s'y connectent, l'hôte relaie. Page d'essai : `appli/essai-bt.html` (lien « essai Bluetooth » dans l'appli).
 
+Partie à plusieurs : `appli/partie.html` / `partie.js` (bouton « À plusieurs » de l'appli). L'hôte tient toute la
+partie et envoie à chacun une vue (plateau, scores, son seul chevalet) ; chaque joueur a un identifiant propre au jeu
+(`15.pid`) pour retrouver sa place après une coupure ou un redémarrage ; mots hors dictionnaire votés par tous les
+joueurs présents ; l'hôte peut passer le tour d'un absent. `lexique.js` : chargement du dictionnaire, commun au jeu.
+
 - **Android** : `cd appli && ANDROID_HOME=~/Android/Sdk npm run apk` →
   `appli/android/app/build/outputs/apk/debug/app-debug.apk` (à installer à la main).
 - **iPhone** : pas de Mac ; `.github/workflows/iphone.yml` compile sur un Mac de GitHub. Sans secrets,

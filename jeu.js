@@ -1,35 +1,10 @@
-/* ================= chargement du lexique ================= */
-var TRIE=null;
-function decodeLex(txt){
-  var lines=txt.split("\n"), prev="", out=new Array(lines.length), n=0;
-  for(var i=0;i<lines.length;i++){
-    var l=lines[i]; if(!l) continue;
-    var p=l.charCodeAt(0)-48;
-    var w=prev.substring(0,p)+l.substring(1);
-    out[n++]=w; prev=w;
-  }
-  out.length=n; return out;
-}
+/* ================= chargement du lexique (lexique.js) ================= */
 function boot(){
-  if(typeof DecompressionStream==="undefined"){
-    document.getElementById("boot").textContent="Ce navigateur est trop ancien pour ce jeu.";return;
-  }
-  fetch("lex.dat")
-  .then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
-  .then(function(buf){
-    // Certains serveurs (celui de l'application installée) décompressent déjà le fichier :
-    // on ne décompresse que si les octets commencent par la signature gzip (1F 8B).
-    var o=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
-    if(o[0]!==0x1f||o[1]!==0x8b) return new TextDecoder().decode(buf);
-    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  })
-  .then(function(txt){
-    TRIE=buildTrie(decodeLex(txt));
+  chargerLexique(function(){
     document.getElementById("boot").style.display="none";
     document.getElementById("game").style.display="";
     start();
-  })
-  .catch(function(){document.getElementById("boot").textContent="Dictionnaire illisible.";});
+  },function(t){document.getElementById("boot").textContent=t;});
 }
 
 /* ================= état ================= */
@@ -319,12 +294,7 @@ function passScreen(){
 }
 
 /* ================= mots acceptés d'un commun accord ================= */
-function addHouse(w){
-  var n=TRIE;
-  for(var i=0;i<w.length;i++) n=n[w[i]]||(n[w[i]]={});
-  n.$=1;
-}
-function dropHouse(w){var n=trieNode(TRIE,w);if(n)n.$=0;}
+var addHouse=ajouteMot, dropHouse=retireMot;
 function applyHouse(list){
   var cur=S.house||[];
   for(var i=0;i<cur.length;i++)dropHouse(cur[i]);
@@ -544,7 +514,18 @@ boot();
   }catch(e){}
   var natif=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
   if(natif){
+    // Appli rouverte (ou relancée par le téléphone) pendant une partie à plusieurs : on y retourne.
+    try{
+      var pi=JSON.parse(localStorage.getItem("15.partie.invite")||"null");
+      var ph=JSON.parse(localStorage.getItem("15.partie.hote")||"null");
+      if((pi&&pi.hote&&pi.phase!=="fin"&&Date.now()-pi.t<6*3600e3)||(ph&&ph.phase==="jeu"&&!ph.quitte&&Date.now()-ph.t<3600e3)){
+        location.replace("partie.html");return;
+      }
+    }catch(e){}
     // Dans l'application installée : lien vers l'essai Bluetooth, pas de service worker
+    var m=document.createElement("div");m.className="mode";m.textContent="À plusieurs";
+    m.onclick=function(){location.href="partie.html";};
+    document.getElementById("modes").appendChild(m);
     var a=document.createElement("a");a.className="lnk";a.href="essai-bt.html";a.textContent="essai Bluetooth";
     document.getElementById("links").appendChild(a);
   } else if("serviceWorker" in navigator&&location.protocol!=="file:")

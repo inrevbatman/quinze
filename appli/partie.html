@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>15 — à plusieurs</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.ecran{display:none}
+.ecran.on{display:block}
+.ecran h1{font:600 19px/1.2 Georgia,"Noto Serif",serif;color:var(--copper);margin:10px 0 4px}
+.ecran h2{font:600 14px/1.3 -apple-system,system-ui,Roboto,sans-serif;color:var(--text);margin:16px 0 6px}
+.ecran p{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.ecran input{width:100%;background:#12161a;border:1px solid var(--line);color:var(--text);border-radius:6px;
+  padding:9px;font:15px -apple-system,system-ui,Roboto,sans-serif}
+.pile{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+button.main,button.sec{min-height:44px}
+button.sec{background:var(--steel2);color:var(--text);border:1px solid var(--line);border-radius:6px;
+  padding:9px 14px;font:600 14px/1 -apple-system,system-ui,Roboto,sans-serif}
+button:disabled{opacity:.45}
+.ligne{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--steel2);
+  border:1px solid var(--line);border-radius:6px;padding:10px 11px;margin:5px 0;font-size:14px}
+.ligne .d{color:var(--dim);font-size:12.5px}
+.ligne.touche{cursor:pointer}
+.ligne.touche:active{border-color:var(--copper)}
+.ligne.absent{opacity:.5}
+#joueurs{display:grid;grid-template-columns:repeat(var(--nj,2),1fr);gap:4px;margin:5px 0}
+.jr{background:var(--steel2);border:1px solid var(--line);border-radius:7px;padding:5px 7px;min-width:0}
+.jr .n{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jr .s{font:600 17px/1.1 Georgia,"Noto Serif",serif;color:var(--copper);font-variant-numeric:tabular-nums}
+.jr.actif{border-color:var(--copper);background:#221d18}
+.jr.moi .n::after{content:" (vous)";color:var(--dim);font-weight:400}
+.jr.absent{opacity:.45}
+.jr.absent .n::after{content:" · absent";color:var(--dim);font-weight:400}
+#info{text-align:center;font-size:12px;color:var(--dim);min-height:16px;margin:2px 0 0}
+#alerte{text-align:center;font-size:12.5px;color:#e0a070;min-height:0;margin:3px 0}
+#basjeu{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+.attente{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--copper);margin-right:6px;
+  animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="boot">Chargement du dictionnaire…</div>
+
+  <!-- accueil -->
+  <div class="ecran" id="eAccueil">
+    <h1>Partie à plusieurs</h1>
+    <p>De 2 à 4 téléphones, par Bluetooth, sans réseau. Chacun voit le plateau et seulement son propre chevalet.</p>
+    <h2>Votre prénom</h2>
+    <input id="nom" maxlength="12" placeholder="Prénom" autocomplete="off">
+    <div class="pile">
+      <button class="main" id="btCreer">Créer une partie</button>
+      <button class="sec" id="btRejoindre">Rejoindre une partie</button>
+      <button class="sec" id="btReprendre" style="display:none"></button>
+    </div>
+    <p id="aideAccueil"></p>
+    <p><a class="lnk" href="index.html">retour au jeu sur un seul téléphone</a></p>
+  </div>
+
+  <!-- salon de l'hôte -->
+  <div class="ecran" id="eSalon">
+    <h1>Votre table</h1>
+    <p>Les autres touchent « Rejoindre une partie » et choisissent <b id="salonNom"></b>. Gardez les téléphones à quelques mètres.</p>
+    <div id="salonJoueurs"></div>
+    <div class="pile">
+      <button class="main" id="btCommencer" disabled>Commencer la partie</button>
+    </div>
+    <p><a class="lnk" id="salonQuitter">annuler</a></p>
+  </div>
+
+  <!-- recherche / attente de l'invité -->
+  <div class="ecran" id="eInvite">
+    <h1 id="inviteTitre">Parties à proximité</h1>
+    <p id="inviteAide"><span class="attente"></span>recherche…</p>
+    <div id="inviteListe"></div>
+    <p><a class="lnk" id="inviteQuitter">annuler</a></p>
+  </div>
+
+  <!-- partie -->
+  <div class="ecran" id="eJeu">
+    <div id="joueurs"></div>
+    <div id="alerte"></div>
+    <div id="playarea">
+      <div id="board"></div>
+      <div id="rackrow"></div>
+      <div id="act"><button class="main" id="play" disabled>Jouer le mot</button></div>
+      <div id="subact">
+        <a class="lnk" id="recall">retirer</a>
+        <a class="lnk" id="mix">mélanger</a>
+        <a class="lnk" id="skip">passer</a>
+        <a class="lnk" id="exch">échanger</a>
+      </div>
+      <div id="status"></div>
+      <div id="info"></div>
+    </div>
+    <div id="bag"></div>
+    <div id="basjeu">
+      <a class="lnk" id="passerAbsent" style="display:none"></a>
+      <a class="lnk" id="nouvelle" style="display:none">nouvelle partie</a>
+      <a class="lnk" id="quitter">quitter</a>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="ovBlank"><div class="card">
+  <h3>Quelle lettre pour le joker ?</h3><div id="letters"></div>
+  <div class="cardbtns"><a class="lnk" data-close>annuler</a></div>
+</div></div>
+
+<div class="ov" id="ovVote"><div class="card">
+  <h3 id="voteT"></h3><p id="voteB"></p>
+  <div class="cardbtns"><a class="lnk" id="voteNon">refuser</a><a class="lnk" id="voteOui" style="color:var(--copper);border-bottom-color:var(--copper)">accepter</a></div>
+</div></div>
+
+<div class="ov" id="ovMsg"><div class="card">
+  <h3 id="msgT"></h3><p id="msgB"></p>
+  <div class="cardbtns"><a class="lnk" id="msgNon" style="display:none"></a><a class="lnk" id="msgOk">fermer</a></div>
+</div></div>
+
+<script src="lib/capacitor.js"></script>
+<script src="moteur.js"></script>
+<script src="lexique.js"></script>
+<script src="partie.js"></script>
+</body>
+</html>
