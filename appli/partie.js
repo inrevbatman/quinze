@@ -86,7 +86,22 @@ function vueDe(s) {
     maison: G.maison, perso: mesMots(), info: G.info, fin: G.fin, annonce: G.annonce || null,
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
-    vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null };
+    vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null,
+    alerte: alerteDe(s) };
+}
+// Notification pour le joueur s si son téléphone est sur une autre appli : le natif ne la montre qu'en arrière-plan,
+// une seule fois par clé (il la lit lui-même dans le message, même quand la page de l'invité est endormie).
+function alerteDe(s) {
+  var partie = G.id + ":" + (G.manche || 0);
+  if (G.phase === "fin") return { cle: "fin:" + partie, titre: "Partie terminée", texte: G.fin || "" };
+  if (G.phase !== "jeu") return null;
+  if (G.vote) {
+    if (G.vote.votants.indexOf(s) < 0 || G.vote.oui[s] !== undefined) return null;
+    return { cle: "vote:" + G.id + ":" + G.vote.k, titre: "Vote demandé",
+      texte: G.joueurs[G.vote.de].nom + " propose " + G.vote.mots.join(", ") + " : accepter ou refuser ?" };
+  }
+  if (G.tour !== s) return null;
+  return { cle: "tour:" + partie + ":" + G.n, titre: "À toi de jouer", texte: G.info || "" };
 }
 function envoie(id, m) {
   R.envoyer({ id: id, texte: JSON.stringify(m) }).catch(function () {});
@@ -110,6 +125,7 @@ function hoteDemarrer(reprise) {
   (G.maison || []).forEach(ajouteMot);
   R.demarrerHote({ nom: NOM }).then(function () {
     R.ecranAllume({ oui: true });
+    demandeNotifications();
     diffuse();
   }).catch(function (e) { message("Impossible de créer la partie", e.message); montre("eAccueil"); });
 }
@@ -167,6 +183,7 @@ function hoteCommencer() {
   G.plateau = emptyBoard();
   G.joueurs.forEach(function (j) { j.score = 0; j.rack = []; remplis(j.rack, G.pioche); });
   G.tour = Math.floor(Math.random() * G.joueurs.length);
+  G.manche = (G.manche || 0) + 1;   // une revanche garde id et repart à n = 1 : les clés de notification changent
   G.phase = "jeu"; G.n = 1; G.dead = 0; G.dernier = []; G.vote = null; G.fin = null;
   (G.maison || []).forEach(retireMot); G.maison = [];
   G.info = "Partie lancée : " + G.joueurs[G.tour].nom + " commence";
@@ -356,6 +373,7 @@ function inviteRelie(id) {
   clearTimeout(relance);
   R.arreterRecherche().catch(function () {});
   envoie(id, { t: "salut", pid: PID, nom: NOM, proto: PROTO });
+  demandeNotifications();
 }
 function inviteCoupe(id) {
   if (id !== HOTE) return;
@@ -427,7 +445,15 @@ function memesLettres(a, b) {
   return x === y;
 }
 
+var notifDemandee = false;
+function demandeNotifications() {   // autorisation demandée une fois par lancement, au début d'une partie à plusieurs
+  if (notifDemandee) return;
+  notifDemandee = true;
+  R.autoriserNotifications().catch(function () {});
+}
+
 function recoitVue(v) {
+  if (v.alerte) R.notifier(v.alerte).catch(function () {});   // hôte : le natif ne voit pas sa propre vue
   var ancien = V;
   V = v;
   B = decodePlateau(v.plateau);

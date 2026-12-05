@@ -23,14 +23,20 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.location.LocationManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
 import android.view.WindowManager;
+
+import androidx.core.app.NotificationCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -48,10 +54,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+
+import org.json.JSONObject;
 
 /**
  * Jeu à plusieurs par Bluetooth basse consommation (BLE), sans réseau.
@@ -66,7 +76,8 @@ import java.util.UUID;
     permissions = {
         @Permission(alias = "bluetooth", strings = {
             Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE }),
-        @Permission(alias = "localisation", strings = { Manifest.permission.ACCESS_FINE_LOCATION })
+        @Permission(alias = "localisation", strings = { Manifest.permission.ACCESS_FINE_LOCATION }),
+        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
     }
 )
 @SuppressLint("MissingPermission")
@@ -182,7 +193,70 @@ public class ReseauPlugin extends Plugin {
             String texte = new String(f.toByteArray(), StandardCharsets.UTF_8);
             f.reset();
             evenement("message", id, "texte", texte);
+            regardeMessage(texte);
         }
+    }
+
+    /* ---------------- notifications quand l'appli est en arrière-plan ---------------- */
+
+    static final String CANAL = "partie";
+    private boolean auPremierPlan = true;
+    private final Set<String> dejaSignale = new LinkedHashSet<>();
+    private long dernierEnvoi = 0;
+
+    @Override
+    protected void handleOnResume() {
+        auPremierPlan = true;
+        dejaSignale.remove("attente");
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancelAll();
+    }
+
+    @Override
+    protected void handleOnPause() { auPremierPlan = false; }
+
+    /** Message complet reçu : l'invité lit l'alerte préparée par l'hôte ; l'hôte vérifie que sa page suit. */
+    private void regardeMessage(String texte) {
+        if (auPremierPlan) return;
+        if (serveur != null) {
+            // Hôte : un joueur a agi. Si la page ne répond pas (aucun envoi dans les 4 s), elle est endormie
+            // et la partie est bloquée tant qu'on ne revient pas dans l'appli.
+            long recu = System.currentTimeMillis();
+            h.postDelayed(() -> {
+                if (dernierEnvoi < recu) signale("attente", "La partie t'attend", "Un joueur a joué : ouvre 15 pour que la partie continue.");
+            }, 4000);
+            return;
+        }
+        try {
+            JSONObject m = new JSONObject(texte);
+            JSONObject a = m.optJSONObject("alerte");
+            if ("etat".equals(m.optString("t")) && a != null)
+                signale(a.optString("cle", null), a.optString("titre", "15"), a.optString("texte", ""));
+        } catch (Exception e) { /* message illisible : la page le rejettera */ }
+    }
+
+    private void signale(String cle, String titre, String texte) {
+        if (auPremierPlan || cle == null) return;
+        Context c = getContext();
+        // pas encore autorisée : la clé n'est pas consommée (l'alerte pourra partir au message suivant)
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null || !dejaSignale.add(cle)) return;
+        if (dejaSignale.size() > 100) { Iterator<String> it = dejaSignale.iterator(); it.next(); it.remove(); }
+        if (Build.VERSION.SDK_INT >= 26)
+            nm.createNotificationChannel(new NotificationChannel(CANAL, "Partie à plusieurs", NotificationManager.IMPORTANCE_HIGH));
+        Intent ouvrir = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(c, 0, ouvrir, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify(1, new NotificationCompat.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle(titre)
+            .setContentText(texte)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texte))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build());
     }
 
     /* ---------------- méthodes appelées par la page ---------------- */
@@ -315,7 +389,31 @@ public class ReseauPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void autoriserNotifications(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) { apresNotifications(call); return; }
+        requestPermissionForAlias("notifications", call, "apresNotifications");
+    }
+
+    @PermissionCallback
+    private void apresNotifications(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("accordee", Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED);
+        call.resolve(o);
+    }
+
+    /** Alerte calculée par la page (hôte surtout) : montrée seulement si l'appli est en arrière-plan. */
+    @PluginMethod
+    public void notifier(PluginCall call) {
+        String cle = call.getString("cle");
+        String titre = call.getString("titre", "15");
+        String texte = call.getString("texte", "");
+        h.post(() -> signale(cle, titre, texte));
+        call.resolve();
+    }
+
+    @PluginMethod
     public void envoyer(PluginCall call) {
+        dernierEnvoi = System.currentTimeMillis();
         String id = call.getString("id");
         String texte = call.getString("texte", "");
         if (serveur != null && id != null && abonnes.containsKey(id)) {

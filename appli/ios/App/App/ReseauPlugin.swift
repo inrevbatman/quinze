@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import Capacitor
 import CoreBluetooth
+import UserNotifications
 
 /// Jeu à plusieurs par Bluetooth basse consommation (BLE), sans réseau — version iPhone.
 ///
@@ -23,7 +24,9 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         CAPPluginMethod(name: "arreter", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ecranAllume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "partager", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "surveillerCaptures", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "surveillerCaptures", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "autoriserNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "notifier", returnType: CAPPluginReturnPromise)
     ]
 
     static let service = CBUUID(string: "6A1F0001-15A5-4C1E-9B1E-0D5A5E150015")
@@ -75,7 +78,9 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         f.append(v.dropFirst())
         if v.first == 0 {
             recus[id] = Data()
-            notifyListeners("message", data: ["id": id, "texte": String(decoding: f, as: UTF8.self)])
+            let texte = String(decoding: f, as: UTF8.self)
+            notifyListeners("message", data: ["id": id, "texte": texte])
+            regardeMessage(texte)
         } else {
             recus[id] = f
         }
@@ -180,6 +185,7 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
 
     @objc func envoyer(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
+            self.dernierEnvoi = Date()
             let id = call.getString("id") ?? ""
             let texte = call.getString("texte") ?? ""
             if let central = self.abonnes[id] {
@@ -220,6 +226,81 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
             vc.present(a, animated: true)
             call.resolve()
         }
+    }
+
+    // MARK: notifications quand l'appli est en arrière-plan
+    // La page de l'invité peut être endormie par iOS : le natif lit lui-même l'alerte préparée par l'hôte
+    // dans chaque message « etat ». Chez l'hôte, la page endormie ne traite plus les coups : si elle ne
+    // répond pas à un message dans les 4 s, on prévient que la partie attend.
+    private var dejaSignale: [String] = []
+    private var dernierEnvoi = Date.distantPast
+    private var obsActif: NSObjectProtocol?
+    private var controlesEnAttente = 0
+
+    override public func load() {
+        obsActif = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.dejaSignale.removeAll { $0 == "attente" }
+            UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        }
+    }
+
+    @objc func autoriserNotifications(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { accordee, _ in
+            call.resolve(["accordee": accordee])
+        }
+    }
+
+    @objc func notifier(_ call: CAPPluginCall) {
+        let cle = call.getString("cle")
+        let titre = call.getString("titre") ?? "15"
+        let texte = call.getString("texte") ?? ""
+        DispatchQueue.main.async {
+            if let cle = cle { self.signale(cle, titre, texte) }
+            call.resolve()
+        }
+    }
+
+    private func regardeMessage(_ texte: String) {
+        guard UIApplication.shared.applicationState == .background else { return }
+        if carServeur != nil {
+            let recu = Date()
+            if tacheFond == .invalid {   // quelques secondes de plus pour vérifier, même si iOS veut suspendre l'appli
+                tacheFond = UIApplication.shared.beginBackgroundTask { [weak self] in self?.finTacheFond() }
+            }
+            controlesEnAttente += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                if self.dernierEnvoi < recu {
+                    self.signale("attente", "La partie t'attend", "Un joueur a joué : ouvre 15 pour que la partie continue.")
+                }
+                self.controlesEnAttente = max(0, self.controlesEnAttente - 1)   // remis à 0 si iOS a fermé la tâche
+                if self.controlesEnAttente == 0 { self.finTacheFond() }   // la tâche couvre toutes les vérifications en cours
+            }
+            return
+        }
+        guard let d = texte.data(using: .utf8),
+              let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              m["t"] as? String == "etat",
+              let a = m["alerte"] as? [String: Any],
+              let cle = a["cle"] as? String else { return }
+        signale(cle, a["titre"] as? String ?? "15", a["texte"] as? String ?? "")
+    }
+
+    private var tacheFond = UIBackgroundTaskIdentifier.invalid
+    private func finTacheFond() {
+        if tacheFond != .invalid { UIApplication.shared.endBackgroundTask(tacheFond); tacheFond = .invalid }
+        controlesEnAttente = 0
+    }
+
+    private func signale(_ cle: String, _ titre: String, _ texte: String) {
+        // seulement en arrière-plan (pas « inactive » : alerte d'autorisation, centre de contrôle par-dessus le jeu)
+        guard UIApplication.shared.applicationState == .background, !dejaSignale.contains(cle) else { return }
+        dejaSignale.append(cle)
+        if dejaSignale.count > 100 { dejaSignale.removeFirst() }
+        let c = UNMutableNotificationContent()
+        c.title = titre
+        c.body = texte
+        c.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "partie", content: c, trigger: nil))
     }
 
     // MARK: captures d'écran pendant une partie à plusieurs
