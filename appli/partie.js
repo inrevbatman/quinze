@@ -250,8 +250,13 @@ function verifieVote() {
     erreurA(v.de, G.info);
     return diffuse();
   }
-  var tous = v.votants.every(function (i) { return v.oui[i] === true; });
-  if (!tous && v.votants.length) return diffuse();
+  if (!v.votants.length) {   // tous les votants sont partis : pas d'accord sans personne (comme à la création du vote)
+    G.vote = null;
+    G.info = v.mots.join(", ") + " : vote annulé, personne n'est là pour voter";
+    erreurA(v.de, G.info);
+    return diffuse();
+  }
+  if (!v.votants.every(function (i) { return v.oui[i] === true; })) return diffuse();
   G.vote = null;
   v.mots.forEach(function (w) { if (G.maison.indexOf(w) < 0) { G.maison.push(w); ajouteMot(w); } });
   var r = validatePlacement(G.plateau, v.pose, TRIE);
@@ -429,7 +434,8 @@ function recoitVue(v) {
   if (ROLE === "invite") {
     // on n'ajoute (et ne retirera) que les mots votés absents de notre dictionnaire
     // (avec les mots que l'hôte a ajoutés pour de bon à son dictionnaire : c'est lui qui vérifie les coups)
-    var valables = v.maison.concat(v.perso || []);
+    // seulement pendant une partie : après, un mot retiré de « mes mots » ne doit pas revenir au message suivant
+    var valables = v.phase === "jeu" ? v.maison.concat(v.perso || []) : [];
     maisonLocale = maisonLocale.filter(function (w) { if (valables.indexOf(w) >= 0) return true; retireMot(w); return false; });
     valables.forEach(function (w) { if (!isWord(TRIE, w)) { ajouteMot(w); maisonLocale.push(w); } });
   }
