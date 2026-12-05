@@ -34,10 +34,14 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelUuid;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.view.WindowManager;
 
 import androidx.core.app.NotificationCompat;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -208,6 +212,8 @@ public class ReseauPlugin extends Plugin {
     protected void handleOnResume() {
         auPremierPlan = true;
         dejaSignale.remove("attente");
+        h.removeCallbacks(rappel);
+        courante = null;
         NotificationManager nm = getContext().getSystemService(NotificationManager.class);
         if (nm != null) nm.cancelAll();
     }
@@ -230,9 +236,40 @@ public class ReseauPlugin extends Plugin {
         try {
             JSONObject m = new JSONObject(texte);
             JSONObject a = m.optJSONObject("alerte");
-            if ("etat".equals(m.optString("t")) && a != null)
-                signale(a.optString("cle", null), a.optString("titre", "15"), a.optString("texte", ""));
+            if ("etat".equals(m.optString("t")))
+                alerteRecue(a != null ? a.optString("cle", null) : null, a != null ? a.optString("titre", "15") : "", a != null ? a.optString("texte", "") : "");
         } catch (Exception e) { /* message illisible : la page le rejettera */ }
+    }
+
+    // Notification en cours : épinglée (pas effaçable d'un glissement) et rappelée 30 s puis toutes les minutes,
+    // 3 fois au plus, tant que la situation ne change pas ; retirée dès que la vue suivante n'a plus cette alerte.
+    private String courante = null;
+    private String[] contenu = null;
+    private int rappels = 0;
+    private final Runnable rappel = new Runnable() {
+        @Override public void run() {
+            if (courante == null || auPremierPlan) return;
+            affiche(contenu[0], contenu[1], true);      // même numéro : la bannière réapparaît en haut de l'écran
+            if (++rappels < 3) h.postDelayed(this, 60000);
+        }
+    };
+
+    /** Alerte de la dernière vue (null : rien à signaler) : retire l'ancienne si la situation a changé. */
+    private void alerteRecue(String cle, String titre, String texte) {
+        if (cle != null && cle.equals(courante)) return;   // déjà affichée et suivie
+        // une autre notification était affichée (ex. « La partie t'attend ») : on la remplace, même par une
+        // alerte déjà montrée plus tôt, pour ne pas laisser l'écran vide
+        if (courante != null && cle != null) dejaSignale.remove(cle);
+        retire();
+        if (cle != null) signale(cle, titre, texte);
+    }
+
+    private void retire() {
+        h.removeCallbacks(rappel);
+        if (courante == null) return;
+        courante = null;
+        NotificationManager nm = getContext().getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(1);
     }
 
     private void signale(String cle, String titre, String texte) {
@@ -243,6 +280,19 @@ public class ReseauPlugin extends Plugin {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null || !dejaSignale.add(cle)) return;
         if (dejaSignale.size() > 100) { Iterator<String> it = dejaSignale.iterator(); it.next(); it.remove(); }
+        boolean suivie = !cle.startsWith("fin:");      // la fin de partie n'attend rien : ni épinglée ni rappelée
+        courante = suivie ? cle : null;
+        contenu = new String[] { titre, texte };
+        rappels = 0;
+        h.removeCallbacks(rappel);
+        affiche(titre, texte, suivie);
+        if (suivie) h.postDelayed(rappel, 30000);
+    }
+
+    private void affiche(String titre, String texte, boolean epinglee) {
+        Context c = getContext();
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26)
             nm.createNotificationChannel(new NotificationChannel(CANAL, "Partie à plusieurs", NotificationManager.IMPORTANCE_HIGH));
         Intent ouvrir = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -255,6 +305,7 @@ public class ReseauPlugin extends Plugin {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setContentIntent(pi)
+            .setOngoing(epinglee)
             .setAutoCancel(true)
             .build());
     }
@@ -388,6 +439,22 @@ public class ReseauPlugin extends Plugin {
         call.resolve();
     }
 
+    /** motif : durées en ms, vibre / pause / vibre… (secousse du plateau, début de tour, annonces) */
+    @PluginMethod
+    public void vibrer(PluginCall call) {
+        JSArray a = call.getArray("motif", new JSArray());
+        long[] m = new long[a.length() + 1];   // 1re valeur Android = attente avant de vibrer
+        for (int i = 0; i < a.length(); i++) m[i + 1] = Math.max(0, Math.min(2000, a.optLong(i)));
+        Vibrator v = Build.VERSION.SDK_INT >= 31
+            ? ((VibratorManager) getContext().getSystemService(Context.VIBRATOR_MANAGER_SERVICE)).getDefaultVibrator()
+            : (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+        if (v != null && v.hasVibrator() && a.length() > 0) {
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(m, -1));
+            else v.vibrate(m, -1);
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void autoriserNotifications(PluginCall call) {
         if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) { apresNotifications(call); return; }
@@ -407,7 +474,7 @@ public class ReseauPlugin extends Plugin {
         String cle = call.getString("cle");
         String titre = call.getString("titre", "15");
         String texte = call.getString("texte", "");
-        h.post(() -> signale(cle, titre, texte));
+        h.post(() -> alerteRecue(cle, titre, texte));
         call.resolve();
     }
 

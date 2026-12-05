@@ -87,7 +87,7 @@ function vueDe(s) {
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
     vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null,
-    alerte: alerteDe(s) };
+    alerte: alerteDe(s), secousse: G.secousse || null, dejaSecoue: !!(G.secoueAu && G.secoueAu[s] === G.n) };
 }
 // Notification pour le joueur s si son téléphone est sur une autre appli : le natif ne la montre qu'en arrière-plan,
 // une seule fois par clé (il la lit lui-même dans le message, même quand la page de l'invité est endormie).
@@ -185,8 +185,26 @@ function hoteCommencer() {
   G.tour = Math.floor(Math.random() * G.joueurs.length);
   G.manche = (G.manche || 0) + 1;   // une revanche garde id et repart à n = 1 : les clés de notification changent
   G.phase = "jeu"; G.n = 1; G.dead = 0; G.dernier = []; G.vote = null; G.fin = null;
+  G.secousse = null; G.secoueAu = {};
   (G.maison || []).forEach(retireMot); G.maison = [];
   G.info = "Partie lancée : " + G.joueurs[G.tour].nom + " commence";
+  diffuse();
+}
+
+// Secouer le plateau du joueur dont c'est le tour, pour le déconcentrer : coûte COUT_SECOUSSE points,
+// une fois par tour et par joueur, pas pendant un vote ; il faut avoir les points.
+var COUT_SECOUSSE = 20;
+function hoteSecoue(s) {
+  var j = G.joueurs[s], cible = G.joueurs[G.tour];
+  if (G.vote || s === G.tour || !present(cible)) return diffuse();
+  if (j.score < COUT_SECOUSSE) return erreurA(s, "Il faut au moins " + COUT_SECOUSSE + " points pour secouer.");
+  G.secoueAu = G.secoueAu || {};
+  if (G.secoueAu[s] === G.n) return erreurA(s, "Une seule secousse par tour.");
+  G.secoueAu[s] = G.n;
+  j.score -= COUT_SECOUSSE;
+  G.ns = (G.ns || 0) + 1;
+  G.secousse = { k: G.ns, de: s, vers: G.tour };
+  G.info = j.nom + " paie " + COUT_SECOUSSE + " points pour secouer le plateau de " + cible.nom;
   diffuse();
 }
 
@@ -211,6 +229,7 @@ function hoteAction(s, m) {
     G.vote = null;
     return diffuse();
   }
+  if (m.t === "secoue") return hoteSecoue(s);
   if (s !== G.tour || G.vote) return;
   var j = G.joueurs[s];
   if (m.t === "coup") {
@@ -414,10 +433,27 @@ setInterval(function () {
   var lent = V && V.phase === "jeu" && V.tour === V.moi && !V.vote && !attente && Date.now() - debutTour > DELAI_RELANCE;
   $("relance").style.display = lent ? "" : "none";
 }, 2000);
+// Vibration par l'appli (navigator.vibrate ne marche pas sur iPhone) : motif = durées en ms, vibre / pause / vibre…
+function vibre(motif) { R.vibrer({ motif: motif }).catch(function () {}); }
+
+var secousseVue = null;
+function subitSecousse(nom) {
+  boardEl.classList.remove("secoue");
+  void boardEl.offsetWidth;            // relance l'animation si elle tournait déjà
+  boardEl.classList.add("secoue");
+  setTimeout(function () { boardEl.classList.remove("secoue"); }, 1500);
+  montreAnnonce("📳 " + nom + " secoue ton plateau !");
+  vibre([400, 100, 400, 100, 600]);     // après l'annonce : sa petite vibration remplacerait celle-ci
+}
+function peutSecouer() {
+  return V && V.phase === "jeu" && !V.vote && V.tour !== V.moi && V.joueurs[V.tour].present &&
+    !V.dejaSecoue && V.joueurs[V.moi].score >= COUT_SECOUSSE;
+}
+
 function montreAnnonce(t) {
   var a = $("annonce");
   a.textContent = t; a.style.display = "";
-  if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+  vibre([80, 60, 80]);
   clearTimeout(minuteurAnnonce);
   minuteurAnnonce = setTimeout(function () { a.style.display = "none"; }, 8000);
 }
@@ -453,7 +489,8 @@ function demandeNotifications() {   // autorisation demandée une fois par lance
 }
 
 function recoitVue(v) {
-  if (v.alerte) R.notifier(v.alerte).catch(function () {});   // hôte : le natif ne voit pas sa propre vue
+  // hôte : le natif ne voit pas sa propre vue ; {} = plus rien à signaler (retire la notification et ses rappels)
+  R.notifier(v.alerte || {}).catch(function () {});
   var ancien = V;
   V = v;
   B = decodePlateau(v.plateau);
@@ -487,7 +524,7 @@ function recoitVue(v) {
   if (monTour() && pending.length) apercu();   // ex. après un vote retiré ou refusé : on remontre le mot posé
 
   if (v.tour === v.moi && v.phase === "jeu" && (nouveauTour || (ancien && ancien.tour !== v.tour))) {
-    if (navigator.vibrate) navigator.vibrate(150);
+    vibre([150]);
     debutTour = Date.now();
   }
   if (v.vote) debutTour = Date.now();      // le temps d'un vote ne compte pas
@@ -496,6 +533,11 @@ function recoitVue(v) {
   if (v.annonce && (!annonceVue || annonceVue.id !== v.id || annonceVue.k !== v.annonce.k)) {
     if (ancien) montreAnnonce(v.annonce.msg);
     annonceVue = { id: v.id, k: v.annonce.k };
+  }
+  // secousse : seul le joueur visé la subit (pas à la toute première vue reçue)
+  if (v.secousse && secousseVue !== v.id + ":" + v.secousse.k) {
+    if (ancien && v.secousse.vers === v.moi) subitSecousse(v.joueurs[v.secousse.de].nom);
+    secousseVue = v.id + ":" + v.secousse.k;
   }
   // vote : demandé aux autres joueurs présents
   var cleVote = v.vote ? v.id + ":" + (v.vote.k !== undefined ? v.vote.k : v.n + ":" + v.vote.mots.join(",")) : null;
@@ -632,6 +674,9 @@ function rendu() {
   if (absent) pa.textContent = "passer le tour de " + V.joueurs[V.tour].nom;
   $("nouvelle").style.display = ROLE === "hote" && V.phase === "fin" ? "" : "none";
   $("retirerVote").style.display = V.vote && V.vote.de === V.moi ? "" : "none";
+  var se = $("secouer");
+  se.style.display = peutSecouer() ? "" : "none";
+  if (V.phase === "jeu") se.textContent = "secouer " + V.joueurs[V.tour].nom + " (vous coûte " + COUT_SECOUSSE + " pts)";
 }
 function dit(html) { $("status").innerHTML = html; }
 function echappe(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
@@ -748,6 +793,12 @@ function brancheJeu() {
   $("nouvelle").onclick = function () { if (ROLE === "hote") hoteNouvellePartie(); };
   $("mesMots").onclick = ouvrirMesMots;
   $("retirerVote").onclick = function () { if (V && V.vote && V.vote.de === V.moi) agit({ t: "retire" }); };
+  $("secouer").onclick = function () {
+    if (!peutSecouer()) return;
+    var nom = V.joueurs[V.tour].nom;
+    confirme("Secouer le plateau de " + nom + " ?", "Son plateau tremble et son téléphone vibre. C'est vous qui payez : " +
+      COUT_SECOUSSE + " points retirés de votre score (une fois par tour).", "payer et secouer", function () { if (peutSecouer()) agit({ t: "secoue" }); });
+  };
   $("quitter").onclick = function () {
     var enCours = V && V.phase === "jeu";
     var texte = ROLE === "hote"

@@ -3,6 +3,7 @@ import UIKit
 import Capacitor
 import CoreBluetooth
 import UserNotifications
+import AudioToolbox
 
 /// Jeu à plusieurs par Bluetooth basse consommation (BLE), sans réseau — version iPhone.
 ///
@@ -26,7 +27,8 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         CAPPluginMethod(name: "partager", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "surveillerCaptures", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "autoriserNotifications", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "notifier", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "notifier", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vibrer", returnType: CAPPluginReturnPromise)
     ]
 
     static let service = CBUUID(string: "6A1F0001-15A5-4C1E-9B1E-0D5A5E150015")
@@ -240,7 +242,25 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
     override public func load() {
         obsActif = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.dejaSignale.removeAll { $0 == "attente" }
+            self?.courante = nil
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        }
+    }
+
+    /// motif : durées en ms, vibre / pause / vibre… iOS ne règle pas la durée : une vibration système par
+    /// impulsion, espacées comme le motif (secousse du plateau, début de tour, annonces).
+    @objc func vibrer(_ call: CAPPluginCall) {
+        let motif = (call.getArray("motif") ?? []).compactMap { ($0 as? NSNumber)?.doubleValue }
+        DispatchQueue.main.async {
+            var t = 0.0
+            for (i, ms) in motif.enumerated() {
+                if i % 2 == 0 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + t) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+                }
+                t += max(ms, i % 2 == 0 ? 400 : 0) / 1000   // une vibration iOS dure ~0,4 s
+            }
+            call.resolve()
         }
     }
 
@@ -255,7 +275,7 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         let titre = call.getString("titre") ?? "15"
         let texte = call.getString("texte") ?? ""
         DispatchQueue.main.async {
-            if let cle = cle { self.signale(cle, titre, texte) }
+            self.alerteRecue(cle, titre, texte)
             call.resolve()
         }
     }
@@ -279,10 +299,31 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         }
         guard let d = texte.data(using: .utf8),
               let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-              m["t"] as? String == "etat",
-              let a = m["alerte"] as? [String: Any],
-              let cle = a["cle"] as? String else { return }
-        signale(cle, a["titre"] as? String ?? "15", a["texte"] as? String ?? "")
+              m["t"] as? String == "etat" else { return }
+        let a = m["alerte"] as? [String: Any]
+        alerteRecue(a?["cle"] as? String, a?["titre"] as? String ?? "15", a?["texte"] as? String ?? "")
+    }
+
+    // Notification en cours : iOS endort l'appli, les rappels (30 s, 1 min 30, 2 min 30) sont donc programmés d'avance
+    // et annulés dès que la vue suivante n'a plus cette alerte, ou au retour dans l'appli.
+    private var courante: String?
+    private let idsRappels = ["rappel-1", "rappel-2", "rappel-3"]
+
+    private func alerteRecue(_ cle: String?, _ titre: String, _ texte: String) {
+        if cle != nil && cle == courante { return }   // déjà affichée et suivie
+        // une autre notification était affichée (ex. « La partie t'attend ») : on la remplace, même par une
+        // alerte déjà montrée plus tôt, pour ne pas laisser l'écran vide
+        if courante != nil, let cle = cle { dejaSignale.removeAll { $0 == cle } }
+        retire()
+        if let cle = cle { signale(cle, titre, texte) }
+    }
+
+    private func retire() {
+        guard courante != nil else { return }
+        courante = nil
+        let c = UNUserNotificationCenter.current()
+        c.removePendingNotificationRequests(withIdentifiers: idsRappels)
+        c.removeDeliveredNotifications(withIdentifiers: ["partie"] + idsRappels)
     }
 
     private var tacheFond = UIBackgroundTaskIdentifier.invalid
@@ -300,7 +341,17 @@ public class ReseauPlugin: CAPPlugin, CAPBridgedPlugin, CBPeripheralManagerDeleg
         c.title = titre
         c.body = texte
         c.sound = .default
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "partie", content: c, trigger: nil))
+        c.threadIdentifier = "partie"
+        let centre = UNUserNotificationCenter.current()
+        centre.removePendingNotificationRequests(withIdentifiers: idsRappels)
+        centre.add(UNNotificationRequest(identifier: "partie", content: c, trigger: nil))
+        guard !cle.hasPrefix("fin:") else { courante = nil; return }   // la fin de partie n'attend rien : pas de rappel
+        courante = cle
+        for (i, delai) in [30.0, 90.0, 150.0].enumerated() {
+            let r = UNNotificationRequest(identifier: idsRappels[i], content: c,
+                                          trigger: UNTimeIntervalNotificationTrigger(timeInterval: delai, repeats: false))
+            centre.add(r)
+        }
     }
 
     // MARK: captures d'écran pendant une partie à plusieurs
