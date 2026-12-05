@@ -18,8 +18,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Signature des envois au Play Store (clé d'envoi) : hors du dépôt, dans ~/.config/quinze/signature.properties.
+    // Sans ce fichier, la version « release » n'est pas signée (l'APK d'essai reste en « debug »).
+    def fichierSignature = new File(System.getProperty("user.home"), ".config/quinze/signature.properties")
+    signingConfigs {
+        if (fichierSignature.exists()) {
+            release {
+                def s = new Properties(); fichierSignature.withInputStream { s.load(it) }
+                storeFile file(s.storeFile); storePassword s.storePassword
+                keyAlias s.keyAlias; keyPassword s.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (fichierSignature.exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
