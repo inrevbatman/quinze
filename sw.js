@@ -1,7 +1,7 @@
 /* Service worker : tout le jeu est mis en cache pour fonctionner sans réseau.
    À chaque mise en ligne d'une nouvelle version, changer VERSION (sinon les
    téléphones garderont l'ancienne). */
-var VERSION = "15-v12";
+var VERSION = "15-v13";
 var FICHIERS = [
   "./", "index.html", "style.css", "moteur.js", "lexique.js", "jeu.js", "lex.dat",
   "manifest.webmanifest",
