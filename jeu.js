@@ -307,7 +307,7 @@ function passScreen(){
 
 /* ================= mots acceptés d'un commun accord ================= */
 var addHouse=ajouteMot, dropHouse=retireMot;
-function motEnJeu(w){return !!(S&&S.house&&S.house.indexOf(w)>=0);}  // pour oublierMot
+function motEnJeu(w){return !!(S&&!S.over&&S.house&&S.house.indexOf(w)>=0);}  // pour oublierMot
 function applyHouse(list){
   var cur=S.house||[];
   for(var i=0;i<cur.length;i++)dropHouse(cur[i]);

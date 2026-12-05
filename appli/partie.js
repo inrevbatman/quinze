@@ -86,7 +86,7 @@ function vueDe(s) {
     maison: G.maison, perso: mesMots(), info: G.info, fin: G.fin, annonce: G.annonce || null,
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
-    vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui } : null };
+    vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null };
 }
 function envoie(id, m) {
   R.envoyer({ id: id, texte: JSON.stringify(m) }).catch(function () {});
@@ -184,6 +184,7 @@ function hoteAction(s, m) {
   if (m.n !== G.n) return diffuse();              // coup envoyé sur une vue périmée : on renvoie l'état
   if (m.t === "avis") {
     if (!G.vote || G.vote.votants.indexOf(s) < 0) return;
+    if (m.k !== undefined && m.k !== G.vote.k) return diffuse();   // avis sur un vote retiré ou déjà tranché
     G.vote.oui[s] = !!m.oui;
     return verifieVote();
   }
@@ -210,7 +211,8 @@ function hoteAction(s, m) {
     var votants = [];
     G.joueurs.forEach(function (x, i) { if (i !== s && present(x)) votants.push(i); });
     if (!votants.length) return erreurA(s, v.msg + " (personne n'est là pour voter)");
-    G.vote = { de: s, pose: pose, mots: v.bad, votants: votants, oui: {} };
+    G.nv = (G.nv || 0) + 1;     // numéro du vote : un même mot reproposé au même tour est un nouveau vote
+    G.vote = { de: s, pose: pose, mots: v.bad, votants: votants, oui: {}, k: G.nv };
     G.info = j.nom + " propose " + v.bad.join(", ") + " : vote en cours";
     return diffuse();
   }
@@ -378,8 +380,8 @@ var pending = [], sel = null, xchMode = false, xchSet = {}, attente = false;
 var maisonLocale = [];
 // pour oublierMot : un mot retiré de « mes mots » reste valable s'il compte encore dans la partie en cours
 function motEnJeu(w) {
-  if (G && (G.maison || []).indexOf(w) >= 0) return true;
-  return !!(ROLE === "invite" && V && (V.maison || []).concat(V.perso || []).indexOf(w) >= 0);
+  if (G && G.phase === "jeu" && (G.maison || []).indexOf(w) >= 0) return true;
+  return !!(ROLE === "invite" && V && V.phase === "jeu" && (V.maison || []).concat(V.perso || []).indexOf(w) >= 0);
 }
 var finVue = null, voteVu = null;
 var debutTour = Date.now(), annonceVue = null, filme = false, minuteurAnnonce = null;
@@ -464,7 +466,7 @@ function recoitVue(v) {
     annonceVue = { id: v.id, k: v.annonce.k };
   }
   // vote : demandé aux autres joueurs présents
-  var cleVote = v.vote ? v.n + ":" + v.vote.mots.join(",") : null;
+  var cleVote = v.vote ? v.id + ":" + (v.vote.k !== undefined ? v.vote.k : v.n + ":" + v.vote.mots.join(",")) : null;
   if (v.vote && v.vote.votants.indexOf(v.moi) >= 0 && v.vote.oui[v.moi] === undefined && voteVu !== cleVote) {
     voteVu = cleVote;
     demandeVote(v);
@@ -746,8 +748,8 @@ function demandeVote(v) {
   $("voteB").textContent = v.joueurs[v.vote.de].nom + " propose " + (plusieurs ? "ces mots" : "ce mot") +
     ". Acceptez-vous ? Il faut l'accord de tous les joueurs présents ; " + (plusieurs ? "ils resteront valables" : "il restera valable") +
     " jusqu'à la fin de la partie.";
-  $("voteOui").onclick = function () { fermeOv("ovVote"); agit({ t: "avis", oui: true }); };
-  $("voteNon").onclick = function () { fermeOv("ovVote"); agit({ t: "avis", oui: false }); };
+  $("voteOui").onclick = function () { fermeOv("ovVote"); agit({ t: "avis", oui: true, k: v.vote.k }); };
+  $("voteNon").onclick = function () { fermeOv("ovVote"); agit({ t: "avis", oui: false, k: v.vote.k }); };
   ouvreOv("ovVote");
 }
 var jokerCb = null;
