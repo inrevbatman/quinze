@@ -7,8 +7,10 @@ android {
         applicationId "io.github.inrevbatman.quinze"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // numéro tiré de version.js (racine du dépôt), affiché aussi dans le jeu
+        def numero = ((new File(rootDir, "../../version.js").text =~ /VERSION_15 = (\d+)/)[0][1]).toInteger()
+        versionCode numero
+        versionName "1." + numero
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -89,7 +89,9 @@ joueurs présents ; l'hôte peut passer le tour d'un absent. `lexique.js` : char
 
 ## Publier une nouvelle version
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
-2. Changer `VERSION` dans `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
+2. Monter le numéro et la date dans `version.js` (affichés sous le jeu ; l'APK Android et l'iPhone en tirent leur
+   numéro de version, 1.<numéro>) et mettre le même dans `VERSION` de `sw.js` (« 15-v<numéro> », vérifié par
+   `npm run www`). `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
    les pages et scripts sont repris du réseau dès qu'il y en a, le cache ne sert que hors connexion.
 3. `git commit` puis `git push` : GitHub Pages republie en une minute environ.
    Sur le téléphone, la nouvelle version arrive au lancement suivant (parfois au deuxième).

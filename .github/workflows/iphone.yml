@@ -54,6 +54,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=1.$(sed -n 's/^var VERSION_15 = \([0-9]*\).*/\1/p' ../version.js) \
             $AUTH archive | tail -40
           test "${PIPESTATUS[0]}" = 0
           cat > build/export.plist <<PLIST
