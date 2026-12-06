@@ -397,6 +397,7 @@ function inviteRelie(id) {
 function inviteCoupe(id) {
   if (id !== HOTE) return;
   HOTE = null;
+  arreteSecousse();          // la dernière vue gardée ne doit pas entretenir la secousse
   if (V && V.phase !== "fin") {
     alerte("Liaison perdue avec " + V.hote + ", reconnexion…");
     inviteChercher(V.hote);
@@ -437,13 +438,30 @@ setInterval(function () {
 function vibre(motif) { R.vibrer({ motif: motif }).catch(function () {}); }
 
 var secousseVue = null;
-function subitSecousse(nom) {
+// Une secousse reprend toutes les 20 s jusqu'à la fin du coup du joueur visé (pas pendant un vote).
+var REPRISE_SECOUSSE = 20000, reprise = null;   // reprise = { id, n, minuterie }
+function tremble() {
   boardEl.classList.remove("secoue");
   void boardEl.offsetWidth;            // relance l'animation si elle tournait déjà
   boardEl.classList.add("secoue");
-  setTimeout(function () { boardEl.classList.remove("secoue"); }, 1500);
+  setTimeout(function () { boardEl.classList.remove("secoue"); }, 2100);
+  vibre([500, 100, 500, 100, 800]);
+}
+function secousseEnCours() {
+  return reprise && V && V.id === reprise.id && V.n === reprise.n && V.phase === "jeu" && V.tour === V.moi;
+}
+function arreteSecousse() {
+  if (reprise) clearInterval(reprise.minuterie);
+  reprise = null;
+}
+function subitSecousse(nom) {
+  arreteSecousse();
   montreAnnonce("📳 " + nom + " secoue ton plateau !");
-  vibre([400, 100, 400, 100, 600]);     // après l'annonce : sa petite vibration remplacerait celle-ci
+  tremble();                           // après l'annonce : sa petite vibration remplacerait celle-ci
+  reprise = { id: V.id, n: V.n, minuterie: setInterval(function () {
+    if (!secousseEnCours()) return arreteSecousse();
+    if (!V.vote) tremble();
+  }, REPRISE_SECOUSSE) };
 }
 function peutSecouer() {
   return V && V.phase === "jeu" && !V.vote && V.tour !== V.moi && V.joueurs[V.tour].present &&
@@ -534,7 +552,8 @@ function recoitVue(v) {
     if (ancien) montreAnnonce(v.annonce.msg);
     annonceVue = { id: v.id, k: v.annonce.k };
   }
-  // secousse : seul le joueur visé la subit (pas à la toute première vue reçue)
+  // secousse : seul le joueur visé la subit (pas à la toute première vue reçue), jusqu'à la fin de son coup
+  if (reprise && !secousseEnCours()) arreteSecousse();
   if (v.secousse && secousseVue !== v.id + ":" + v.secousse.k) {
     if (ancien && v.secousse.vers === v.moi) subitSecousse(v.joueurs[v.secousse.de].nom);
     secousseVue = v.id + ":" + v.secousse.k;
@@ -859,6 +878,7 @@ function prendNom() {
 }
 function quitte() {
   var role = ROLE;
+  arreteSecousse();
   ROLE = null; HOTE = null; CIBLE = null; V = null; RACK = []; pending = [];
   clearTimeout(relance); clearTimeout(garde); enConnexion = false;
   if (role === "invite") ecrit("15.partie.invite", null);
