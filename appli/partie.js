@@ -9,7 +9,7 @@
    ou un redémarrage de l'appli. L'hôte garde la partie en mémoire et peut la reprendre s'il redémarre.
 
    Messages (JSON) :
-     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · avis{n,oui}
+     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · troc{n,a} · avis{n,oui}
      hôte → invité : etat{…vue…} · refus{msg} · erreur{msg}                                              */
 "use strict";
 
@@ -87,7 +87,8 @@ function vueDe(s) {
     joueurs: G.joueurs.map(function (j) { return { nom: j.nom, score: j.score, present: present(j) }; }),
     chevalet: G.joueurs[s].rack.slice(),
     vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null,
-    alerte: alerteDe(s), secousse: G.secousse || null, dejaSecoue: !!(G.secoueAu && G.secoueAu[s] === G.n) };
+    alerte: alerteDe(s), secousse: G.secousse || null, dejaSecoue: !!(G.secoueAu && G.secoueAu[s] === G.n),
+    dejaTroque: !!(G.troque && G.troque[s]) };
 }
 // Notification pour le joueur s si son téléphone est sur une autre appli : le natif ne la montre qu'en arrière-plan,
 // une seule fois par clé (il la lit lui-même dans le message, même quand la page de l'invité est endormie).
@@ -185,7 +186,7 @@ function hoteCommencer() {
   G.tour = Math.floor(Math.random() * G.joueurs.length);
   G.manche = (G.manche || 0) + 1;   // une revanche garde id et repart à n = 1 : les clés de notification changent
   G.phase = "jeu"; G.n = 1; G.dead = 0; G.dernier = []; G.vote = null; G.fin = null;
-  G.secousse = null; G.secoueAu = {};
+  G.secousse = null; G.secoueAu = {}; G.troque = {};
   (G.maison || []).forEach(retireMot); G.maison = [];
   G.info = "Partie lancée : " + G.joueurs[G.tour].nom + " commence";
   diffuse();
@@ -206,6 +207,21 @@ function hoteSecoue(s) {
   G.secousse = { k: G.ns, de: s, vers: G.tour };
   G.info = j.nom + " paie " + COUT_SECOUSSE + " points pour secouer le plateau de " + cible.nom;
   diffuse();
+}
+
+// Troc : une fois par partie, à son tour, échanger tout son chevalet contre celui d'un adversaire.
+// Gratuit, mais le tour est passé (compté comme une passe, sans points).
+function hoteTroc(s, a) {
+  var j = G.joueurs[s], cible = G.joueurs[a];
+  if (a === s || !cible) return erreurA(s, "Troc illisible, réessayez.");
+  G.troque = G.troque || {};
+  if (G.troque[s]) return erreurA(s, "Le troc ne se fait qu'une fois par partie.");
+  G.troque[s] = true;
+  var r = j.rack; j.rack = cible.rack; cible.rack = r;
+  G.dead++; G.dernier = [];
+  G.info = j.nom + " échange tout son chevalet contre celui de " + cible.nom;
+  G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "🔄 " + G.info };
+  finTour(s);
 }
 
 function erreurA(s, texte) {
@@ -252,6 +268,7 @@ function hoteAction(s, m) {
     G.info = j.nom + " propose " + v.bad.join(", ") + " : vote en cours";
     return diffuse();
   }
+  if (m.t === "troc") return hoteTroc(s, +m.a);
   if (m.t === "passe") {
     G.dead++; G.dernier = [];
     G.info = j.nom + " passe son tour";
@@ -693,6 +710,8 @@ function rendu() {
   if (absent) pa.textContent = "passer le tour de " + V.joueurs[V.tour].nom;
   $("nouvelle").style.display = ROLE === "hote" && V.phase === "fin" ? "" : "none";
   $("retirerVote").style.display = V.vote && V.vote.de === V.moi ? "" : "none";
+  // troc : seulement si l'hôte le connaît (champ dejaTroque présent dans la vue)
+  $("troc").style.display = monTour() && V.dejaTroque === false ? "" : "none";
   var se = $("secouer");
   se.style.display = peutSecouer() ? "" : "none";
   if (V.phase === "jeu") se.textContent = "secouer " + V.joueurs[V.tour].nom + " (vous coûte " + COUT_SECOUSSE + " pts)";
@@ -767,6 +786,31 @@ function echanger() {
   agit({ t: "echange", lettres: idx.map(function (i) { return RACK[i]; }) });
 }
 
+function troquer() {
+  if (!monTour() || V.dejaTroque !== false) return;
+  var adv = [];
+  V.joueurs.forEach(function (j, i) { if (i !== V.moi) adv.push(i); });
+  if (adv.length === 1) return confirmeTroc(adv[0]);
+  var z = $("trocNoms"); z.innerHTML = "";
+  adv.forEach(function (i) {
+    var a = document.createElement("a"); a.className = "lnk";
+    a.textContent = V.joueurs[i].nom + (V.joueurs[i].present ? "" : " (absent)");
+    a.onclick = function () { fermeOv("ovTroc"); confirmeTroc(i); };
+    z.appendChild(a);
+  });
+  ouvreOv("ovTroc");
+}
+function confirmeTroc(i) {
+  var nom = V.joueurs[i].nom;
+  confirme("Prendre les lettres de " + nom + " ?", "Vous prenez toutes ses lettres et " + nom +
+    " prend toutes les vôtres. Ça ne coûte pas de points, mais vous passez votre tour. Une seule fois par partie.",
+    "échanger et passer", function () {
+      if (!monTour() || V.dejaTroque !== false) return;
+      retireTout(); attente = true; rendu();
+      agit({ t: "troc", a: i });
+    });
+}
+
 function brancheJeu() {
   $("rackrow").addEventListener("click", function (e) {
     if (!V || V.phase !== "jeu") return;
@@ -808,6 +852,7 @@ function brancheJeu() {
   };
   $("skip").onclick = passer;
   $("exch").onclick = echanger;
+  $("troc").onclick = troquer;
   $("passerAbsent").onclick = function () { if (ROLE === "hote") hoteAction(G.tour, { t: "passe", n: G.n }); };
   $("nouvelle").onclick = function () { if (ROLE === "hote") hoteNouvellePartie(); };
   $("mesMots").onclick = ouvrirMesMots;
