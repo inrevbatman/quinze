@@ -45,6 +45,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build | tail -40
           test "${PIPESTATUS[0]}" = 0
 
+      # Numéro de version iPhone figé à 1.16 (choix de Bruno du 07/12/2026) : Apple refait une vérification complète
+      # à chaque nouveau numéro, alors que les builds suivants d'un même numéro passent souvent sans. Le numéro de
+      # build (run_number) augmente seul ; « version N » sous le chevalet vient toujours de version.js.
       - name: Archive signée et envoi vers TestFlight
         if: env.ASC_KEY_ID != ''
         run: |
@@ -54,7 +57,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            MARKETING_VERSION=1.$(sed -n 's/^var VERSION_15 = \([0-9]*\).*/\1/p' ../version.js) \
+            MARKETING_VERSION=1.16 \
             $AUTH archive | tail -40
           test "${PIPESTATUS[0]}" = 0
           cat > build/export.plist <<PLIST
