@@ -42,6 +42,7 @@ button:disabled{opacity:.45}
 .attente{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--copper);margin-right:6px;
   animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.25}}
+#calmerZone{text-align:center;margin:6px 0 0}#calmer{color:var(--copper);border-bottom-color:var(--copper);font-size:14px}
 #trocNoms{display:flex;flex-direction:column;align-items:flex-start;gap:14px}#trocNoms a.lnk{font-size:16px}
 #board.secoue{animation:secoue .1s linear 20}
 @keyframes secoue{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-6px,3px) rotate(-1.2deg)}
@@ -105,6 +106,7 @@ button:disabled{opacity:.45}
         <a class="lnk" id="exch">échanger</a>
         <a class="lnk" id="troc" style="display:none">troquer</a>
       </div>
+      <div id="calmerZone"><a class="lnk" id="calmer" style="display:none"></a></div>
       <div id="status"></div>
       <div id="info"></div>
     </div>

@@ -9,7 +9,7 @@
    ou un redémarrage de l'appli. L'hôte garde la partie en mémoire et peut la reprendre s'il redémarre.
 
    Messages (JSON) :
-     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · troc{n,a} · avis{n,oui}
+     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · troc{n,a} · secoue{n} · calme{n} · avis{n,oui}
      hôte → invité : etat{…vue…} · refus{msg} · erreur{msg}                                              */
 "use strict";
 
@@ -204,7 +204,7 @@ function hoteSecoue(s) {
   G.secoueAu[s] = G.n;
   j.score -= COUT_SECOUSSE;
   G.ns = (G.ns || 0) + 1;
-  G.secousse = { k: G.ns, de: s, vers: G.tour };
+  G.secousse = { k: G.ns, de: s, vers: G.tour, n: G.n, calme: false };
   G.info = j.nom + " paie " + COUT_SECOUSSE + " points pour secouer le plateau de " + cible.nom;
   diffuse();
 }
@@ -222,6 +222,21 @@ function hoteTroc(s, a) {
   G.info = j.nom + " échange tout son chevalet contre celui de " + cible.nom;
   G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "🔄 " + G.info };
   finTour(s);
+}
+
+// Le joueur secoué peut arrêter la secousse en cours en donnant PRIX_CALME points à celui qui l'a envoyée
+// (pendant son coup seulement, il faut avoir les points).
+var PRIX_CALME = 10;
+function hoteCalme(s) {
+  var sc = G.secousse, j = G.joueurs[s];
+  if (!sc || sc.calme || sc.vers !== s || s !== G.tour || sc.n !== G.n) return diffuse();
+  if (j.score < PRIX_CALME) return erreurA(s, "Il faut au moins " + PRIX_CALME + " points pour arrêter la secousse.");
+  var de = G.joueurs[sc.de];
+  j.score -= PRIX_CALME; de.score += PRIX_CALME;
+  sc.calme = true;
+  G.info = j.nom + " donne " + PRIX_CALME + " points à " + de.nom + " pour arrêter la secousse";
+  G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "🤫 " + G.info };
+  diffuse();
 }
 
 function erreurA(s, texte) {
@@ -246,6 +261,7 @@ function hoteAction(s, m) {
     return diffuse();
   }
   if (m.t === "secoue") return hoteSecoue(s);
+  if (m.t === "calme") return hoteCalme(s);
   if (s !== G.tour || G.vote) return;
   var j = G.joueurs[s];
   if (m.t === "coup") {
@@ -456,7 +472,8 @@ function vibre(motif) { R.vibrer({ motif: motif }).catch(function () {}); }
 
 var secousseVue = null;
 // Une secousse reprend toutes les 20 s jusqu'à la fin du coup du joueur visé (pas pendant un vote).
-var REPRISE_SECOUSSE = 20000, reprise = null;   // reprise = { id, n, minuterie }
+// On peut l'arrêter en donnant PRIX_CALME points à celui qui l'a envoyée (si l'hôte le connaît : champ calme).
+var REPRISE_SECOUSSE = 20000, reprise = null;   // reprise = { id, n, k, minuterie }
 function tremble() {
   boardEl.classList.remove("secoue");
   void boardEl.offsetWidth;            // relance l'animation si elle tournait déjà
@@ -465,20 +482,33 @@ function tremble() {
   vibre([500, 100, 500, 100, 800]);
 }
 function secousseEnCours() {
-  return reprise && V && V.id === reprise.id && V.n === reprise.n && V.phase === "jeu" && V.tour === V.moi;
+  return reprise && V && V.id === reprise.id && V.n === reprise.n && V.phase === "jeu" && V.tour === V.moi &&
+    !(V.secousse && V.secousse.k === reprise.k && V.secousse.calme);
 }
 function arreteSecousse() {
   if (reprise) clearInterval(reprise.minuterie);
   reprise = null;
+  majCalme();
+}
+function peutCalmer() {
+  return !!(secousseEnCours() && V.secousse && V.secousse.k === reprise.k && V.secousse.calme === false &&
+    V.joueurs[V.moi].score >= PRIX_CALME);
+}
+function majCalme() {
+  var c = $("calmer");
+  c.style.display = peutCalmer() ? "" : "none";
+  if (V && V.secousse && V.joueurs[V.secousse.de])
+    c.textContent = "arrêter la secousse (donner " + PRIX_CALME + " pts à " + V.joueurs[V.secousse.de].nom + ")";
 }
 function subitSecousse(nom) {
   arreteSecousse();
   montreAnnonce("📳 " + nom + " secoue ton plateau !");
   tremble();                           // après l'annonce : sa petite vibration remplacerait celle-ci
-  reprise = { id: V.id, n: V.n, minuterie: setInterval(function () {
+  reprise = { id: V.id, n: V.n, k: V.secousse.k, minuterie: setInterval(function () {
     if (!secousseEnCours()) return arreteSecousse();
     if (!V.vote) tremble();
   }, REPRISE_SECOUSSE) };
+  majCalme();
 }
 function peutSecouer() {
   return V && V.phase === "jeu" && !V.vote && V.tour !== V.moi && V.joueurs[V.tour].present &&
@@ -712,6 +742,7 @@ function rendu() {
   $("retirerVote").style.display = V.vote && V.vote.de === V.moi ? "" : "none";
   // troc : seulement si l'hôte le connaît (champ dejaTroque présent dans la vue)
   $("troc").style.display = monTour() && V.dejaTroque === false ? "" : "none";
+  majCalme();
   var se = $("secouer");
   se.style.display = peutSecouer() ? "" : "none";
   if (V.phase === "jeu") se.textContent = "secouer " + V.joueurs[V.tour].nom + " (vous coûte " + COUT_SECOUSSE + " pts)";
@@ -859,9 +890,15 @@ function brancheJeu() {
   $("retirerVote").onclick = function () { if (V && V.vote && V.vote.de === V.moi) agit({ t: "retire" }); };
   $("secouer").onclick = function () {
     if (!peutSecouer()) return;
-    var nom = V.joueurs[V.tour].nom;
+    var nom = V.joueurs[V.tour].nom, n0 = V.n;   // si le tour a changé entre-temps : rien
     confirme("Secouer le plateau de " + nom + " ?", "Son plateau tremble et son téléphone vibre. C'est vous qui payez : " +
-      COUT_SECOUSSE + " points retirés de votre score (une fois par tour).", "payer et secouer", function () { if (peutSecouer()) agit({ t: "secoue" }); });
+      COUT_SECOUSSE + " points retirés de votre score (une fois par tour).", "payer et secouer", function () { if (peutSecouer() && V.n === n0) agit({ t: "secoue" }); });
+  };
+  $("calmer").onclick = function () {
+    if (!peutCalmer()) return;
+    var nom = V.joueurs[V.secousse.de].nom, k0 = V.secousse.k;   // si une autre secousse arrive entre-temps : rien
+    confirme("Arrêter la secousse ?", "Vous donnez " + PRIX_CALME + " points à " + nom + " et votre plateau arrête de trembler pour ce coup.",
+      "donner " + PRIX_CALME + " points", function () { if (peutCalmer() && V.secousse.k === k0) agit({ t: "calme" }); });
   };
   $("quitter").onclick = function () {
     var enCours = V && V.phase === "jeu";
