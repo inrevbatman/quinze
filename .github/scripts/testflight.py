@@ -49,7 +49,16 @@ def main():
     if not groupes:
         raise SystemExit("Aucun groupe de testeurs externes.")
     for g in groupes:
-        appel("POST", f"betaGroups/{g['id']}/relationships/builds", json={"data": [{"type": "builds", "id": build}]})
+        # juste après VALID, Apple répond parfois que le build n'existe pas encore (404, vu le 07/12/2026) : on réessaie
+        for essai in range(10):
+            r = requests.post(API + f"betaGroups/{g['id']}/relationships/builds", headers=entete(), timeout=60,
+                              json={"data": [{"type": "builds", "id": build}]})
+            if r.status_code != 404:
+                break
+            print("build pas encore rattachable, nouvel essai dans 30 s", flush=True)
+            time.sleep(30)
+        if r.status_code >= 400:
+            raise SystemExit(f"Erreur {r.status_code} en ajoutant le build au groupe : {r.text[:800]}")
         print(f"ajouté au groupe « {g['attributes']['name']} »")
 
     # 3. le soumettre à la vérification TestFlight (sauf si déjà fait)
