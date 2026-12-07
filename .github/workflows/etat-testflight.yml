@@ -43,3 +43,8 @@ jobs:
                       print(f"    TESTEUR état={ta.get('state')} type={ta.get('inviteType')} courriel={'oui' if ta.get('email') else 'non'}")
                   print(f"  GROUPE « {ga['name']} » interne={ga['isInternalGroup']} auto={ga.get('hasAccessToAllBuilds')} lienPublic={ga.get('publicLinkEnabled')} "
                         f"versions={len(nb)} testeurs={len(te)}")
+          # certificats de signature (Apple en limite le nombre ; la signature automatique sur GitHub en crée)
+          for c in get("certificates", **{"limit": 200}).get("data", []):
+              ca = c["attributes"]
+              print(f"CERTIFICAT {c['id']} type={ca.get('certificateType')} nom={ca.get('displayName')} "
+                    f"expire={ca.get('expirationDate')}")
