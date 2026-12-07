@@ -14,7 +14,25 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Avant de signer : révoquer les certificats de développement des fabrications précédentes (Apple en limite le
+  # nombre ; voir .github/scripts/certificats.py, accord de Bruno du 07/12/2026).
+  certificats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.ASC_KEY_ID != ''
+      - run: pip install -q pyjwt cryptography requests
+        if: env.ASC_KEY_ID != ''
+      - run: python .github/scripts/certificats.py
+        if: env.ASC_KEY_ID != ''
+
   iphone:
+    needs: certificats
     runs-on: macos-26
     timeout-minutes: 40
     defaults:
