@@ -93,5 +93,6 @@ joueurs présents ; l'hôte peut passer le tour d'un absent. `lexique.js` : char
    numéro de version, 1.<numéro>) et mettre le même dans `VERSION` de `sw.js` (« 15-v<numéro> », vérifié par
    `npm run www`). `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
    les pages et scripts sont repris du réseau dès qu'il y en a, le cache ne sert que hors connexion.
-3. `git commit` puis `git push` : GitHub Pages republie en une minute environ.
+3. `git commit` puis, depuis `~/applis`, `./applis publier quinze` (le dossier est envoyé sur `inrevbatman/quinze`,
+   voir `~/applis/README.md`) : GitHub Pages republie en une minute environ.
    Sur le téléphone, la nouvelle version arrive au lancement suivant (parfois au deuxième).
