@@ -105,3 +105,12 @@ a.lnk:active{color:var(--copper)}
 #passin .who{font:600 20px/1.3 Georgia,"Noto Serif",serif;color:var(--copper);margin-bottom:6px}
 #passin .hint{font-size:13px;color:var(--dim)}
 #boot{text-align:center;color:var(--dim);font-size:13px;padding:40px 0}
+
+/* effets animés (effets.js) */
+#playarea{position:relative}
+.effet{pointer-events:none;image-rendering:pixelated;z-index:40}
+/* largeurs = 2 fois la planche : pixels nets */
+.effet-sept{position:absolute;left:50%;top:60px;width:304px;height:240px;margin-left:-152px}
+/* posés sur le haut du message de fin, où les confettis retombent */
+.effet-victoire{position:absolute;left:50%;bottom:100%;width:400px;height:280px;margin-left:-200px}
+#ovMsg .card{position:relative}

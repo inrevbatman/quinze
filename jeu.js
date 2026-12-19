@@ -11,6 +11,7 @@ function boot(){
 var S=null, KEY="quinze.v1", OLDKEY="onze.v1";
 var accordJustMade=false;
 var sel=null, xchMode=false, xchSet={}, busy=false;
+var coteFige=null;  // pendant l'effet des 7 lettres : joueur vers qui le plateau reste tourné
 
 function freshState(keep){
   var bag=shuffle(makeBag());
@@ -103,7 +104,7 @@ function render(){
   document.getElementById("w1").textContent=S.wins[1]?"· "+S.wins[1]:"";
   document.getElementById("pan0").classList.toggle("active",S.turn===0&&!S.over);
   document.getElementById("pan1").classList.toggle("active",S.turn===1&&!S.over);
-  document.getElementById("playarea").classList.toggle("flip",S.mode==="duo"&&S.turn===1);
+  document.getElementById("playarea").classList.toggle("flip",S.mode==="duo"&&(coteFige!==null?coteFige:S.turn)===1);
   document.getElementById("bag").textContent=S.bag.length+" tuile"+(S.bag.length>1?"s":"")+" dans la pioche"
     +(storageOK===false?" · reprise automatique indisponible, pensez à télécharger la partie":"");
   document.getElementById("play").disabled=pending.length===0||busy;
@@ -218,7 +219,7 @@ function doPlay(){
   fill(S,S.turn);
   say(v.words.join(" · ")+(accordJustMade?" (accord)":"")+" — <b>"+v.score+"</b> points");
   accordJustMade=false;
-  afterTurn();
+  afterTurn(placed.length===RACK_SIZE);
 }
 function passTurn(){
   if(busy)return;
@@ -246,12 +247,21 @@ function rackEmpty(p){
   for(var i=0;i<RACK_SIZE;i++)if(S.racks[p][i])return false;
   return true;
 }
-function afterTurn(){
+// sept : les 7 lettres viennent d'être posées, l'effet se joue avant de passer la main
+function afterTurn(sept){
   sel=null;
   if(rackEmpty(S.turn)&&!S.bag.length){finish(S.turn);return;}
   if(S.dead>=6){finish(-1);return;}
+  var cote=S.turn;
   S.turn=1-S.turn;
-  render();
+  if(!sept){render();suiteTour();return;}
+  // le tour est déjà changé et enregistré : seul l'affichage attend
+  busy=true;coteFige=cote;render();
+  Effets.joue("sept",document.getElementById("playarea"),function(){
+    busy=false;coteFige=null;render();suiteTour();
+  });
+}
+function suiteTour(){
   if(isAI()&&S.turn===1) aiTurn();
   else if(S.mode==="duo") passScreen();
 }
@@ -270,6 +280,7 @@ function finish(outp){
     :S.names[w]+" l'emporte "+Math.max(S.scores[0],S.scores[1])+" à "+Math.min(S.scores[0],S.scores[1])+".");
   say("partie terminée");
   proposerMots(S.house);
+  if(w===0||(w===1&&!isAI()))Effets.joue("victoire",document.querySelector("#ovMsg .card"));
 }
 function aiTurn(){
   busy=true;render();say("<b>"+S.names[1]+"</b> réfléchit…");
@@ -295,6 +306,7 @@ function aiTurn(){
     if(rackEmpty(1)&&!S.bag.length){finish(1);return;}
     if(S.dead>=6){finish(-1);return;}
     S.turn=0;render();
+    if(mv&&mv.placed.length===RACK_SIZE)Effets.joue("sept",document.getElementById("playarea"));
   },60);
 }
 function passScreen(){
@@ -401,6 +413,7 @@ function importJSON(txt){
 
 /* ================= divers ================= */
 function unblock(){
+  Effets.arrete();coteFige=null;
   busy=false;
   var pv=document.getElementById("pass");
   pv.classList.remove("on");pv.onclick=null;
@@ -437,13 +450,14 @@ function start(){
   document.getElementById("mesmots").onclick=ouvrirMesMots;
   document.getElementById("recall").onclick=recallAll;
   document.getElementById("mix").onclick=function(){
+    if(busy)return;
     var r=rackList(S.turn);shuffle(r);
     for(var i=0;i<RACK_SIZE;i++)S.racks[S.turn][i]=r[i]||null;
     sel=null;render();
   };
   document.getElementById("skip").onclick=function(){if(!S.over)passTurn();};
   document.getElementById("exch").onclick=function(){
-    if(S.over)return;
+    if(S.over||busy)return;
     if(xchMode)doExchange();
     else{recallAll();xchMode=true;xchSet={};render();say("touchez les tuiles à échanger");}
   };
@@ -491,7 +505,7 @@ function start(){
   };
   var ms=document.querySelectorAll(".mode");
   for(var i=0;i<ms.length;i++)if(ms[i].dataset.m)ms[i].onclick=(function(m){return function(){
-    if(S.mode===m)return;
+    if(S.mode===m||coteFige!==null)return;
     S.mode=m;render();
     if(isAI()&&S.turn===1)aiTurn();
   };})(ms[i].dataset.m);

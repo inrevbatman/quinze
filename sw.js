@@ -1,9 +1,10 @@
 /* Service worker : tout le jeu est mis en cache pour fonctionner sans réseau.
    À chaque mise en ligne d'une nouvelle version, changer VERSION (sinon les
    téléphones garderont l'ancienne). */
-var VERSION = "15-v17";
+var VERSION = "15-v18";
 var FICHIERS = [
-  "./", "index.html", "style.css", "version.js", "moteur.js", "lexique.js", "jeu.js", "lex.dat",
+  "./", "index.html", "style.css", "version.js", "moteur.js", "lexique.js", "effets.js", "jeu.js", "lex.dat",
+  "effets/sept.png", "effets/victoire.png",
   "manifest.webmanifest",
   "icones/icone-192.png", "icones/icone-512.png", "icones/icone-maskable-512.png",
   "icones/apple-touch-icon.png", "icones/favicon.png",
@@ -55,6 +56,6 @@ self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
-  var fixe = /lex\.dat$|\/icones\/|\/lib\//.test(url.pathname);
+  var fixe = /lex\.dat$|\/icones\/|\/effets\/|\/lib\//.test(url.pathname);
   e.respondWith(fixe ? cacheDAbord(e.request) : reseauDAbord(e.request));
 });

@@ -10,7 +10,7 @@ name: Appli iPhone
 on:
   push:
     branches: [main]
-    paths: ["appli/**", "index.html", "style.css", "moteur.js", "jeu.js", "lex.dat", "icones/**", ".github/workflows/iphone.yml"]
+    paths: ["appli/**", "index.html", "style.css", "moteur.js", "jeu.js", "effets.js", "effets/**", "lex.dat", "icones/**", ".github/workflows/iphone.yml"]
   workflow_dispatch:
 
 jobs:

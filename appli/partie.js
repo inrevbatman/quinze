@@ -553,6 +553,9 @@ function demandeNotifications() {   // autorisation demandée une fois par lance
   R.autoriserNotifications().catch(function () {});
 }
 
+function seulEnTete(v) {           // ce téléphone est celui du gagnant (pas d'égalité)
+  return v.joueurs.every(function (j, i) { return i === v.moi || j.score < v.joueurs[v.moi].score; });
+}
 function recoitVue(v) {
   // hôte : le natif ne voit pas sa propre vue ; {} = plus rien à signaler (retire la notification et ses rappels)
   R.notifier(v.alerte || {}).catch(function () {});
@@ -586,6 +589,10 @@ function recoitVue(v) {
   }
   montre("eJeu");
   rendu();
+  // effets : pas à la toute première vue reçue (arrivée, reprise)
+  if (ancien && ancien.id === v.id && ancien.n !== v.n && (v.dernier || []).length === RACK_SIZE && v.phase === "jeu")
+    Effets.joue("sept", $("playarea"));
+  if (ancien && v.phase === "fin" && ancien.phase !== "fin" && seulEnTete(v)) Effets.joue("victoire", document.querySelector("#ovMsg .card"));
   if (monTour() && pending.length) apercu();   // ex. après un vote retiré ou refusé : on remontre le mot posé
 
   if (v.tour === v.moi && v.phase === "jeu" && (nouveauTour || (ancien && ancien.tour !== v.tour))) {

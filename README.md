@@ -25,6 +25,7 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
 | `lex.dat` | Dictionnaire (379 574 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
+| `effets.js`, `effets/` | Animations décoratives (7 lettres posées, victoire) : lecteur et planches PNG, voir « Effets animés » |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |
 | `manifest.webmanifest`, `icones/` | Installation sur l'écran d'accueil ; icônes refaites par `python3 outils/icones.py` |
 
@@ -55,6 +56,20 @@ En fin de partie, le jeu propose d'ajouter pour de bon au dictionnaire du télé
 pendant la partie (rien n'est coché d'office). Ces mots sont gardés dans `localStorage` (clé `15.mesmots`) et
 ajoutés au dictionnaire à chaque chargement (`lexique.js`). À plusieurs, chaque téléphone choisit pour lui ;
 l'hôte, qui vérifie les coups, envoie aux autres ses propres mots ajoutés le temps de la partie.
+
+## Effets animés
+Deux animations en pixel art, depuis la version 18 : « BRAVO +50 » quand les 7 lettres sont posées, confettis pour le
+gagnant (pas si l'ordinateur gagne, pas en cas d'égalité ; à plusieurs, seulement sur le téléphone du gagnant).
+À 2 joueurs, l'écran de passage attend la fin de l'effet, mais le tour est déjà changé et enregistré avant.
+Image absente ou téléphone réglé sur « réduire les animations » : le jeu continue aussitôt.
+
+Les planches viennent de pixelfx (https://github.com/patch-gg/pixelfx, licence MIT, `effets/LICENCE-pixelfx.txt`). Pour
+les refaire, dans un clone de pixelfx (Node seul) ; l'image est `records/ui/<nom>/<nom>.png` :
+```
+node tools/render.mjs ui/crit-number --bg none --sheet --opts '{"palette":["#1e120a","#4a2a14","#7d4a26","#b9793d","#d99a55","#f0c98a","#f6e6c6","#fffaf0"],"text":"+50","label":"BRAVO"}'   # → effets/sept.png
+node tools/render.mjs ui/confetti --bg none --no-actor --sheet --opts '{"palette":["#b9793d","#e9dfcc","#f0c98a","#356571","#5a97a5","#7d4a26","#d99a55"]}'   # → effets/victoire.png
+```
+Reporter dans `PLANCHES` de `effets.js` les valeurs du `.json` voisin (`frameSize`, `columns`, `frames`, `fps`).
 
 ## Essai de connexion entre téléphones
 `essai.html` (en ligne : https://inrevbatman.github.io/quinze/essai.html) prépare le jeu à plusieurs téléphones
@@ -91,7 +106,7 @@ joueurs présents ; l'hôte peut passer le tour d'un absent. `lexique.js` : char
 1. Modifier les fichiers, essayer en local : `python3 -m http.server 8765` puis http://127.0.0.1:8765/
 2. Monter le numéro et la date dans `version.js` (affichés sous le jeu ; l'APK Android et l'iPhone en tirent leur
    numéro de version, 1.<numéro>) et mettre le même dans `VERSION` de `sw.js` (« 15-v<numéro> », vérifié par
-   `npm run www`). `sw.js` : obligatoire si le dictionnaire, les icônes ou `lib/` changent (gardés en cache) ;
+   `npm run www`). `sw.js` : obligatoire si le dictionnaire, les icônes, `effets/` ou `lib/` changent (gardés en cache) ;
    les pages et scripts sont repris du réseau dès qu'il y en a, le cache ne sert que hors connexion.
 3. `git commit` puis, depuis `~/applis`, `./applis publier quinze` (le dossier est envoyé sur `inrevbatman/quinze`,
    voir `~/applis/README.md`) : GitHub Pages republie en une minute environ.
