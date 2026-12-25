@@ -28,6 +28,10 @@ function fill(st,p){
 }
 function rackList(p){return S.racks[p].filter(function(x){return x!==null});}
 function isAI(){return S.mode!=="duo";}
+// Contre l'ordinateur, l'adversaire porte le nom du téléphone (« iPhone » ou « Android ») ;
+// S.names[1] garde le nom choisi pour le mode 2 joueurs.
+var NOM_IA=/Android/i.test(navigator.userAgent)?"Android":"iPhone";
+function nom(i){return i===1&&isAI()?NOM_IA:S.names[i];}
 function snapshot(){
   return JSON.stringify({b:S.board,g:S.bag,r:S.racks,s:S.scores,t:S.turn,d:S.dead,l:S.last});
 }
@@ -99,11 +103,12 @@ function render(){
   document.getElementById("sc0").textContent=S.scores[0];
   document.getElementById("sc1").textContent=S.scores[1];
   document.getElementById("nm0").firstChild.nodeValue=S.names[0];
-  document.getElementById("nm1").firstChild.nodeValue=S.names[1];
+  document.getElementById("nm1").firstChild.nodeValue=nom(1);
   document.getElementById("w0").textContent=S.wins[0]?"· "+S.wins[0]:"";
   document.getElementById("w1").textContent=S.wins[1]?"· "+S.wins[1]:"";
   document.getElementById("pan0").classList.toggle("active",S.turn===0&&!S.over);
   document.getElementById("pan1").classList.toggle("active",S.turn===1&&!S.over);
+  document.getElementById("pan1").classList.toggle("flip",S.mode==="duo");
   document.getElementById("playarea").classList.toggle("flip",S.mode==="duo"&&(coteFige!==null?coteFige:S.turn)===1);
   document.getElementById("bag").textContent=S.bag.length+" tuile"+(S.bag.length>1?"s":"")+" dans la pioche"
     +(storageOK===false?" · reprise automatique indisponible, pensez à télécharger la partie":"");
@@ -277,13 +282,13 @@ function finish(outp){
   if(w>=0)S.wins[w]++;
   render();
   msg("Partie terminée", w<0?"Égalité, "+S.scores[0]+" partout."
-    :S.names[w]+" l'emporte "+Math.max(S.scores[0],S.scores[1])+" à "+Math.min(S.scores[0],S.scores[1])+".");
+    :nom(w)+" l'emporte "+Math.max(S.scores[0],S.scores[1])+" à "+Math.min(S.scores[0],S.scores[1])+".");
   say("partie terminée");
   proposerMots(S.house);
   if(w===0||(w===1&&!isAI()))Effets.joue("victoire",document.querySelector("#ovMsg .card"));
 }
 function aiTurn(){
-  busy=true;render();say("<b>"+S.names[1]+"</b> réfléchit…");
+  busy=true;render();say("<b>"+nom(1)+"</b> réfléchit…");
   setTimeout(function(){
     var rack=rackList(1);
     var moves=genMoves(S.board,rack,TRIE);
@@ -295,12 +300,12 @@ function aiTurn(){
         for(var k=0;k<RACK_SIZE;k++)if(S.racks[1][k]===used[i]){S.racks[1][k]=null;break;}
       }
       fill(S,1);
-      say("<b>"+S.names[1]+"</b> : "+mv.words.join(" · ")+" — <b>"+mv.score+"</b> points");
+      say("<b>"+nom(1)+"</b> : "+mv.words.join(" · ")+" — <b>"+mv.score+"</b> points");
     } else if(S.bag.length>=RACK_SIZE){
       for(var j=0;j<3;j++){var b=S.racks[1][j];if(b){S.bag.push(b);S.racks[1][j]=null;}}
       fill(S,1);shuffle(S.bag);S.dead++;S.last=[];
-      say("<b>"+S.names[1]+"</b> échange des tuiles");
-    } else { S.dead++;S.last=[];say("<b>"+S.names[1]+"</b> passe son tour"); }
+      say("<b>"+nom(1)+"</b> échange des tuiles");
+    } else { S.dead++;S.last=[];say("<b>"+nom(1)+"</b> passe son tour"); }
     busy=false;
     var t=S.turn;
     if(rackEmpty(1)&&!S.bag.length){finish(1);return;}
@@ -329,7 +334,7 @@ function applyHouse(list){
 function askAccord(bad,onYes){
   var many=bad.length>1;
   var duo=S.mode==="duo";
-  var other=S.names[1-S.turn];
+  var other=nom(1-S.turn);
   document.getElementById("acT").textContent=
     (many?"Mots absents du dictionnaire":"Mot absent du dictionnaire")+" : "+bad.join(", ");
   document.getElementById("acB").textContent= duo
@@ -465,7 +470,7 @@ function start(){
   document.getElementById("undo").onclick=doUndo;
   document.getElementById("save").onclick=function(){
     document.getElementById("saveInfo").textContent=
-      "Partie en cours : "+S.names[0]+" "+S.scores[0]+" – "+S.scores[1]+" "+S.names[1]+
+      "Partie en cours : "+S.names[0]+" "+S.scores[0]+" – "+S.scores[1]+" "+nom(1)+
       ", "+S.bag.length+" tuiles en pioche.";
     document.getElementById("ovSave").classList.add("on");
   };
@@ -512,7 +517,7 @@ function start(){
 
   var editing=0;
   document.getElementById("nm0").onclick=function(){editing=0;openName();};
-  document.getElementById("nm1").onclick=function(){editing=1;openName();};
+  document.getElementById("nm1").onclick=function(){if(isAI())return;editing=1;openName();};
   function openName(){
     var inp=document.getElementById("nameIn");
     inp.value=S.names[editing];
@@ -541,7 +546,7 @@ boot();
       dl.textContent="partager";
   }catch(e){}
   // Le mode contre l'ordinateur porte le nom du téléphone : « vs iPhone », ou « vs Android »
-  if(/Android/i.test(navigator.userAgent))document.getElementById("modeIA").textContent="vs Android";
+  document.getElementById("modeIA").textContent="vs "+NOM_IA;
   var natif=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
   if(natif){
     // Appli rouverte (ou relancée par le téléphone) pendant une partie à plusieurs : on y retourne.
