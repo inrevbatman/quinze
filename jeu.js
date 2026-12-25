@@ -112,11 +112,15 @@ function render(){
   document.getElementById("playarea").classList.toggle("flip",S.mode==="duo"&&(coteFige!==null?coteFige:S.turn)===1);
   document.getElementById("bag").textContent=S.bag.length+" tuile"+(S.bag.length>1?"s":"")+" dans la pioche"
     +(storageOK===false?" · reprise automatique indisponible, pensez à télécharger la partie":"");
-  document.getElementById("play").disabled=pending.length===0||busy;
+  var nx=Object.keys(xchSet).length, pb=document.getElementById("play");
+  pb.textContent=xchMode?"Échanger "+nx+" lettre"+(nx>1?"s":""):"Jouer le mot";
+  pb.classList.toggle("xch",xchMode);
+  pb.disabled=busy||(xchMode?nx===0:pending.length===0);
+  document.getElementById("rackrow").classList.toggle("xchmode",xchMode);
   boardEl.classList.toggle("armed",sel!==null);
   var ms=document.querySelectorAll(".mode");
   for(var m=0;m<ms.length;m++) ms[m].classList.toggle("on",ms[m].dataset.m===S.mode);
-  document.getElementById("exch").textContent=xchMode?"confirmer l'échange":"échanger";
+  document.getElementById("exch").textContent=xchMode?"annuler l'échange":"échanger";
   save();
 }
 function say(html){document.getElementById("status").innerHTML=html;}
@@ -234,9 +238,46 @@ function passTurn(){
   say("tour passé");
   afterTurn();
 }
+// demandes de confirmation de « passer » et « échanger » : fenêtre bien visible, tournée vers le joueur qui a la main
+function confirme(t,b,oui,siOui){
+  document.getElementById("confT").textContent=t;
+  document.getElementById("confB").textContent=b;
+  document.getElementById("confOk").textContent=oui;
+  document.getElementById("confCard").classList.toggle("flip",S.mode==="duo"&&S.turn===1);
+  var ov=document.getElementById("ovConf"), tour=S.turn;
+  document.getElementById("confNon").onclick=function(){ov.classList.remove("on");};
+  document.getElementById("confOk").onclick=function(){
+    ov.classList.remove("on");
+    if(!S.over&&!busy&&S.turn===tour)siOui();
+  };
+  ov.classList.add("on");
+}
+function askPass(){
+  if(S.over||busy)return;
+  confirme("Passer votre tour ?",
+    (pending.length?"Les lettres posées reviennent sur votre chevalet. ":"")+"Vous ne marquez aucun point"
+      +(S.dead+1>=6?" et la partie s'arrête (six tours sans mot).":" et c'est au tour "+(/^[aeiouyhâéèêîôûAEIOUYHÂÉÈÊÎÔÛ]/.test(nom(1-S.turn))?"d'":"de ")+nom(1-S.turn)+"."),
+    "Passer",passTurn);
+}
+function startExchange(){
+  if(S.over||busy)return;
+  if(S.bag.length<RACK_SIZE){msg("Échange impossible","Il reste moins de sept tuiles dans la pioche.");return;}
+  recallAll();xchMode=true;xchSet={};render();
+  say("<b>Touchez les lettres à échanger</b>, puis « Échanger »");
+}
+function quitExchange(){xchMode=false;xchSet={};render();say("");}
+function choixEchange(){return Object.keys(xchSet).map(Number).filter(function(i){return S.racks[S.turn][i];});}
+function askExchange(){
+  var idx=choixEchange();
+  if(!idx.length||S.over||busy)return;
+  var ls=idx.map(function(i){var L=S.racks[S.turn][i];return L==="?"?"joker":L;});
+  confirme("Échanger "+ls.join(", ")+" ?",
+    (idx.length>1?"Ces lettres retournent":"Cette lettre retourne")+" dans la pioche, vous en tirez autant et vous passez votre tour.",
+    "Échanger",doExchange);
+}
 function doExchange(){
-  var idx=Object.keys(xchSet).map(Number);
-  if(!idx.length){xchMode=false;render();say("");return;}
+  var idx=choixEchange();
+  if(!idx.length){quitExchange();return;}
   if(S.bag.length<RACK_SIZE){xchMode=false;xchSet={};render();msg("Échange impossible","Il reste moins de sept tuiles dans la pioche.");return;}
   S.hist.push(snapshot());
   var back=[];
@@ -254,7 +295,7 @@ function rackEmpty(p){
 }
 // sept : les 7 lettres viennent d'être posées, l'effet se joue avant de passer la main
 function afterTurn(sept){
-  sel=null;
+  sel=null;xchMode=false;xchSet={};
   if(rackEmpty(S.turn)&&!S.bag.length){finish(S.turn);return;}
   if(S.dead>=6){finish(-1);return;}
   var cote=S.turn;
@@ -408,7 +449,7 @@ function importJSON(txt){
   for(var i=0;i<SIZE;i++)if(!Array.isArray(o.b[i])||o.b[i].length!==SIZE)return "Plateau de taille incorrecte.";
   if(!Array.isArray(o.r)||o.r.length!==2||!Array.isArray(o.s)||o.s.length!==2)return "Données de joueurs manquantes.";
   if(["duo","interne"].indexOf(o.m)<0)return "Mode de jeu inconnu.";
-  pending=[];sel=null;unblock();
+  pending=[];sel=null;xchMode=false;xchSet={};unblock();
   S.board=o.b;S.bag=o.g||[];S.racks=o.r;S.scores=o.s;S.names=o.n||S.names;S.wins=o.w||[0,0];
   S.mode=o.m;S.size=zz;S.turn=o.t||0;S.dead=o.d||0;S.last=[];S.over=false;S.hist=[];
   applyHouse(Array.isArray(o.h)?o.h:[]);
@@ -428,7 +469,7 @@ function doUndo(){
   if(pending.length){recallAll();return;}
   if(!S.hist.length){say("rien à annuler");return;}
   restore(S.hist.pop());
-  pending=[];sel=null;S.over=false;
+  pending=[];sel=null;xchMode=false;xchSet={};S.over=false;
   if(isAI())S.turn=0;
   render();say("coup annulé");
 }
@@ -451,21 +492,17 @@ function start(){
   render();
   say(S.over?"partie terminée":"à vous de jouer");
 
-  document.getElementById("play").onclick=doPlay;
+  document.getElementById("play").onclick=function(){if(xchMode)askExchange();else doPlay();};
   document.getElementById("mesmots").onclick=ouvrirMesMots;
   document.getElementById("recall").onclick=recallAll;
   document.getElementById("mix").onclick=function(){
     if(busy)return;
     var r=rackList(S.turn);shuffle(r);
     for(var i=0;i<RACK_SIZE;i++)S.racks[S.turn][i]=r[i]||null;
-    sel=null;render();
+    sel=null;xchSet={};render();
   };
-  document.getElementById("skip").onclick=function(){if(!S.over)passTurn();};
-  document.getElementById("exch").onclick=function(){
-    if(S.over||busy)return;
-    if(xchMode)doExchange();
-    else{recallAll();xchMode=true;xchSet={};render();say("touchez les tuiles à échanger");}
-  };
+  document.getElementById("skip").onclick=askPass;
+  document.getElementById("exch").onclick=function(){if(xchMode)quitExchange();else startExchange();};
   document.getElementById("newg").onclick=newGame;
   document.getElementById("undo").onclick=doUndo;
   document.getElementById("save").onclick=function(){
@@ -511,7 +548,7 @@ function start(){
   var ms=document.querySelectorAll(".mode");
   for(var i=0;i<ms.length;i++)if(ms[i].dataset.m)ms[i].onclick=(function(m){return function(){
     if(S.mode===m||coteFige!==null)return;
-    S.mode=m;render();
+    S.mode=m;xchMode=false;xchSet={};render();
     if(isAI()&&S.turn===1)aiTurn();
   };})(ms[i].dataset.m);
 

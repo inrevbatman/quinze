@@ -59,7 +59,11 @@ body{display:flex;justify-content:center;padding:env(safe-area-inset-top) 0 env(
 .slot .tile{font-size:20px}
 .slot .tile .v{font-size:9px}
 .slot.sel .tile{transform:translateY(-4px);box-shadow:0 3px 0 rgba(0,0,0,.35),inset 0 0 0 1.5px var(--copper)}
-.slot.xch .tile{opacity:.45;box-shadow:inset 0 0 0 2px var(--enamel)}
+.slot.xch .tile{transform:translateY(-6px);background:linear-gradient(180deg,#cfe3e7,#a9c9d0);
+  box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 0 0 2.5px var(--enamel)}
+#rackrow.xchmode{outline:1.5px dashed var(--enamel);outline-offset:4px;border-radius:6px}
+button.main.xch{background:var(--enamel);color:#fff}
+button.main.xch:disabled{background:#3a3630;color:#6d6355}
 
 #act{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 4px}
 button.main{background:var(--copper);color:#1a120a;border:0;border-radius:6px;
@@ -92,7 +96,11 @@ a.lnk:active{color:var(--copper)}
 .card input,.card textarea{width:100%;background:#12161a;border:1px solid var(--line);color:var(--text);
   border-radius:6px;padding:9px;font:14px -apple-system,system-ui,Roboto,sans-serif}
 .card textarea{height:110px;font:11px ui-monospace,Menlo,monospace}
-.cardbtns{display:flex;justify-content:flex-end;gap:12px;margin-top:12px}
+.cardbtns{display:flex;justify-content:flex-end;align-items:center;gap:16px;margin-top:12px}
+/* bouton qui confirme une action (passer, échanger, quitter…) : bien visible */
+.cardbtns a.fort{background:var(--copper);color:#1a120a;border:0;border-radius:6px;padding:9px 18px;
+  font-weight:600;font-size:14.5px}
+#confCard.flip{transform:rotate(180deg)}
 #letters{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 #letters div{background:var(--ivory);color:var(--ink);border-radius:4px;text-align:center;
   padding:8px 0;font:600 15px Georgia,"Noto Serif",serif}

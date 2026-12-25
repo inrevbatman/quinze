@@ -727,8 +727,12 @@ function rendu() {
     z.appendChild(d);
   });
 
-  $("play").disabled = !monTour() || !pending.length;
-  $("exch").textContent = xchMode ? "confirmer l'échange" : "échanger";
+  var nx = Object.keys(xchSet).length, pb = $("play");
+  pb.textContent = xchMode ? "Échanger " + nx + " lettre" + (nx > 1 ? "s" : "") : "Jouer le mot";
+  pb.classList.toggle("xch", xchMode);
+  pb.disabled = !monTour() || attente || (xchMode ? !nx : !pending.length);
+  rr.classList.toggle("xchmode", xchMode);
+  $("exch").textContent = xchMode ? "annuler l'échange" : "échanger";
   ["skip", "exch"].forEach(function (id) { $(id).style.visibility = monTour() ? "" : "hidden"; });
   $("bag").textContent = V.pioche + " tuile" + (V.pioche > 1 ? "s" : "") + " dans la pioche";
   $("info").textContent = V.info || "";
@@ -808,20 +812,37 @@ function jouer() {
   rendu();
   agit({ t: "coup", pose: placed.map(function (p) { return { r: p.r, c: p.c, L: p.L, b: p.blank ? 1 : 0 }; }) });
 }
+// « passer » et « échanger » demandent une confirmation dans une fenêtre ; si le tour a changé entre-temps, rien.
 function passer() {
-  if (!monTour()) return;
-  retireTout(); attente = true; rendu();
-  agit({ t: "passe" });
+  if (!monTour() || attente) return;
+  var n0 = V.n, suivant = V.joueurs[(V.tour + 1) % V.joueurs.length];
+  confirme("Passer votre tour ?", (pending.length ? "Les lettres posées reviennent sur votre chevalet. " : "") +
+    "Vous ne marquez aucun point" + (suivant ? " et c'est au tour " + (/^[aeiouyhâéèêîôûAEIOUYHÂÉÈÊÎÔÛ]/.test(suivant.nom) ? "d'" : "de ") + suivant.nom : "") + ".", "Passer", function () {
+      if (!monTour() || attente || V.n !== n0) return;
+      retireTout(); attente = true; rendu();
+      agit({ t: "passe" });
+    });
 }
-function echanger() {
+function echanger() {   // le lien : entrer dans le mode échange, ou en sortir
   if (!monTour()) return;
-  if (!xchMode) { retireTout(); xchMode = true; xchSet = {}; rendu(); return dit("touchez les tuiles à échanger"); }
-  var idx = Object.keys(xchSet).map(Number);
-  xchMode = false; xchSet = {};
-  if (!idx.length) { rendu(); return apercu(); }
-  if (V.pioche < RACK_SIZE) { rendu(); return dit("échange impossible : moins de sept tuiles dans la pioche"); }
-  attente = true; rendu();
-  agit({ t: "echange", lettres: idx.map(function (i) { return RACK[i]; }) });
+  if (xchMode) { xchMode = false; xchSet = {}; rendu(); return apercu(); }
+  if (V.pioche < RACK_SIZE) return message("Échange impossible", "Il reste moins de sept tuiles dans la pioche.");
+  retireTout(); xchMode = true; xchSet = {}; rendu();
+  dit("<b>Touchez les lettres à échanger</b>, puis « Échanger »");
+}
+function confirmeEchange() {   // le grand bouton, en mode échange
+  var idx = Object.keys(xchSet).map(Number).filter(function (i) { return RACK[i]; });
+  if (!monTour() || attente || !idx.length) return;
+  var n0 = V.n, ls = idx.map(function (i) { return RACK[i] === "?" ? "joker" : RACK[i]; });
+  confirme("Échanger " + ls.join(", ") + " ?", (idx.length > 1 ? "Ces lettres retournent" : "Cette lettre retourne") +
+    " dans la pioche, vous en tirez autant et vous passez votre tour.", "Échanger", function () {
+      if (!monTour() || attente || V.n !== n0 || !xchMode) return;
+      var lettres = Object.keys(xchSet).map(Number).filter(function (i) { return RACK[i]; }).map(function (i) { return RACK[i]; });
+      xchMode = false; xchSet = {};
+      if (!lettres.length) { rendu(); return apercu(); }
+      attente = true; rendu();
+      agit({ t: "echange", lettres: lettres });
+    });
 }
 
 function troquer() {
@@ -878,7 +899,7 @@ function brancheJeu() {
     if (sel === null) return dit("choisissez d'abord une lettre");
     pose(sel, r, c);
   });
-  $("play").onclick = jouer;
+  $("play").onclick = function () { if (xchMode) confirmeEchange(); else jouer(); };
   $("recall").onclick = retireTout;
   $("mix").onclick = function () {
     // on mélange les lettres restantes entre leurs cases (les cases des lettres posées restent vides)
@@ -886,7 +907,7 @@ function brancheJeu() {
     for (var i = 0; i < RACK_SIZE; i++) if (RACK[i]) { cases.push(i); l.push(RACK[i]); }
     shuffle(l);
     cases.forEach(function (k, j) { RACK[k] = l[j]; });
-    sel = null; rendu();
+    sel = null; xchSet = {}; rendu();
   };
   $("skip").onclick = passer;
   $("exch").onclick = echanger;
@@ -921,7 +942,7 @@ function ouvreOv(id) { $(id).classList.add("on"); }
 function fermeOv(id) { $(id).classList.remove("on"); }
 function message(t, b) {
   $("msgT").textContent = t; $("msgB").textContent = b || "";
-  $("msgNon").style.display = "none"; $("msgOk").textContent = "fermer";
+  $("msgNon").style.display = "none"; $("msgOk").textContent = "fermer"; $("msgOk").classList.remove("fort");
   $("msgOk").onclick = function () { fermeOv("ovMsg"); };
   ouvreOv("ovMsg");
 }
@@ -929,7 +950,7 @@ function confirme(t, b, oui, siOui) {
   $("msgT").textContent = t; $("msgB").textContent = b || "";
   $("msgNon").style.display = ""; $("msgNon").textContent = "annuler";
   $("msgNon").onclick = function () { fermeOv("ovMsg"); };
-  $("msgOk").textContent = oui;
+  $("msgOk").textContent = oui; $("msgOk").classList.add("fort");
   $("msgOk").onclick = function () { fermeOv("ovMsg"); siOui(); };
   ouvreOv("ovMsg");
 }
