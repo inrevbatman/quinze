@@ -4,7 +4,7 @@ Jeu de lettres à deux sur un plateau 15×15, en application web installable (PW
 iPhone et Android, plein écran, fonctionne sans réseau une fois installée.
 
 - **2 joueurs** sur un seul téléphone posé à plat (le jeu se retourne pour Nord, écran de passage entre les tours) ;
-- **Interne** : contre l'ordinateur ;
+- **vs iPhone** (« vs Android » sur Android ; mode `interne` dans le code) : contre l'ordinateur ;
 - mots absents du dictionnaire acceptables d'un commun accord ;
 - partie reprise automatiquement, et exportable / importable en JSON.
 

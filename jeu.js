@@ -540,6 +540,8 @@ boot();
     if(navigator.canShare&&navigator.canShare({files:[new File(["{}"],"15.json",{type:"application/json"})]}))
       dl.textContent="partager";
   }catch(e){}
+  // Le mode contre l'ordinateur porte le nom du téléphone : « vs iPhone », ou « vs Android »
+  if(/Android/i.test(navigator.userAgent))document.getElementById("modeIA").textContent="vs Android";
   var natif=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
   if(natif){
     // Appli rouverte (ou relancée par le téléphone) pendant une partie à plusieurs : on y retourne.
