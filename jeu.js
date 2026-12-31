@@ -17,7 +17,7 @@ function freshState(keep){
   var bag=shuffle(makeBag());
   var st={board:emptyBoard(),bag:bag,racks:[[],[]],scores:[0,0],
     names:keep?keep.names:["Sud","Nord"], wins:keep?keep.wins:[0,0],
-    mode:keep?keep.mode:"interne", size:SIZE, turn:0, dead:0, over:false, last:[], house:[], hist:[]};
+    mode:keep?keep.mode:"interne", size:SIZE, turn:0, dead:0, over:false, last:[], house:[], hist:[], journal:[], debut:Date.now()};
   fill(st,0);fill(st,1);
   return st;
 }
@@ -33,11 +33,21 @@ function isAI(){return S.mode!=="duo";}
 var NOM_IA=/Android/i.test(navigator.userAgent)?"Android":"iPhone";
 function nom(i){return i===1&&isAI()?NOM_IA:S.names[i];}
 function snapshot(){
-  return JSON.stringify({b:S.board,g:S.bag,r:S.racks,s:S.scores,t:S.turn,d:S.dead,l:S.last});
+  return JSON.stringify({b:S.board,g:S.bag,r:S.racks,s:S.scores,t:S.turn,d:S.dead,l:S.last,j:S.journal.length});
 }
 function restore(js){
   var o=JSON.parse(js);
   S.board=o.b;S.bag=o.g;S.racks=o.r;S.scores=o.s;S.turn=o.t;S.dead=o.d;S.last=o.l;S.over=false;
+  if(typeof o.j==="number")S.journal.length=Math.min(o.j,S.journal.length);  // les coups annulés sortent du journal
+}
+// journal de la partie (journal.js) : une entrée par coup, avec les scores après le coup
+function note(e,p){
+  if(p!==undefined)e.n=nom(p);
+  e.sc=S.scores.slice();
+  S.journal.push(e);
+}
+function infoJournal(){
+  return {noms:[S.names[0],nom(1)],coups:S.journal,debut:S.debut,fini:S.over,accord:S.house};
 }
 
 /* ================= rendu ================= */
@@ -224,6 +234,7 @@ function doPlay(){
   }
   S.hist.push(snapshot());
   applyMove(placed,v.score);
+  note(Journal.mot(S.board,placed,v.score,accordJustMade),S.turn);
   pending=[];
   fill(S,S.turn);
   say(v.words.join(" · ")+(accordJustMade?" (accord)":"")+" — <b>"+v.score+"</b> points");
@@ -235,6 +246,7 @@ function passTurn(){
   recallAll();
   S.hist.push(snapshot());
   S.dead++;S.last=[];
+  note({t:"passe"},S.turn);
   say("tour passé");
   afterTurn();
 }
@@ -286,6 +298,7 @@ function doExchange(){
   for(var j=0;j<back.length;j++)S.bag.push(back[j]);
   shuffle(S.bag);
   xchMode=false;xchSet={};S.dead++;S.last=[];
+  note({t:"echange",k:idx.length},S.turn);
   say(idx.length+" tuile"+(idx.length>1?"s":"")+" échangée"+(idx.length>1?"s":""));
   afterTurn();
 }
@@ -316,9 +329,11 @@ function finish(outp){
   for(var p=0;p<2;p++)for(var i=0;i<RACK_SIZE;i++){
     var L=S.racks[p][i];if(L&&L!=="?")rem[p]+=VAL[L];
   }
-  if(outp>=0){S.scores[outp]+=rem[1-outp];S.scores[1-outp]-=rem[1-outp];}
-  else {S.scores[0]-=rem[0];S.scores[1]-=rem[1];}
+  var aj=outp>=0?[rem[1-outp],-rem[1-outp]]:[-rem[0],-rem[1]];
+  if(outp===1)aj.reverse();
+  S.scores[0]+=aj[0];S.scores[1]+=aj[1];
   S.over=true;
+  note({t:"fin",sortant:outp>=0?nom(outp):null,ajust:[{n:nom(0),d:aj[0]},{n:nom(1),d:aj[1]}]});
   var w=S.scores[0]>S.scores[1]?0:(S.scores[1]>S.scores[0]?1:-1);
   if(w>=0)S.wins[w]++;
   render();
@@ -341,12 +356,15 @@ function aiTurn(){
         for(var k=0;k<RACK_SIZE;k++)if(S.racks[1][k]===used[i]){S.racks[1][k]=null;break;}
       }
       fill(S,1);
+      note(Journal.mot(S.board,mv.placed,mv.score,false),1);
       say("<b>"+nom(1)+"</b> : "+mv.words.join(" · ")+" — <b>"+mv.score+"</b> points");
     } else if(S.bag.length>=RACK_SIZE){
-      for(var j=0;j<3;j++){var b=S.racks[1][j];if(b){S.bag.push(b);S.racks[1][j]=null;}}
+      var nx=0;
+      for(var j=0;j<3;j++){var b=S.racks[1][j];if(b){S.bag.push(b);S.racks[1][j]=null;nx++;}}
       fill(S,1);shuffle(S.bag);S.dead++;S.last=[];
+      note({t:"echange",k:nx},1);
       say("<b>"+nom(1)+"</b> échange des tuiles");
-    } else { S.dead++;S.last=[];say("<b>"+nom(1)+"</b> passe son tour"); }
+    } else { S.dead++;S.last=[];note({t:"passe"},1);say("<b>"+nom(1)+"</b> passe son tour"); }
     busy=false;
     var t=S.turn;
     if(rackEmpty(1)&&!S.bag.length){finish(1);return;}
@@ -389,6 +407,7 @@ function askAccord(bad,onYes){
   };
   document.getElementById("acNo").onclick=function(){
     document.getElementById("ovAccord").classList.remove("on");
+    if(duo){note({t:"refus",mots:bad,par:other},S.turn);save();}
     say(bad.join(", ")+" refusé"+(many?"s":""));
   };
 }
@@ -421,7 +440,7 @@ var storageOK=(function(){
 })();
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify({
-    b:S.board,g:S.bag,r:S.racks,s:S.scores,n:S.names,w:S.wins,m:S.mode,t:S.turn,d:S.dead,l:S.last,o:S.over,h:S.house,z:S.size
+    b:S.board,g:S.bag,r:S.racks,s:S.scores,n:S.names,w:S.wins,m:S.mode,t:S.turn,d:S.dead,l:S.last,o:S.over,h:S.house,z:S.size,j:S.journal,jd:S.debut
   }));storageOK=true;}catch(e){storageOK=false;}
 }
 function load(){
@@ -432,11 +451,12 @@ function load(){
     if(!o||!o.b||o.b.length!==SIZE)return null;
     return {board:o.b,bag:o.g,racks:o.r,scores:o.s,names:o.n,wins:o.w,
       mode:(o.m==="duo"?"duo":"interne"),
-      size:SIZE,turn:o.t,dead:o.d||0,last:o.l||[],over:!!o.o,house:o.h||[],hist:[]};
+      size:SIZE,turn:o.t,dead:o.d||0,last:o.l||[],over:!!o.o,house:o.h||[],hist:[],
+      journal:Array.isArray(o.j)?o.j:[],debut:o.jd||null};
   }catch(e){return null;}
 }
 function exportJSON(){
-  return JSON.stringify({v:1,b:S.board,g:S.bag,r:S.racks,s:S.scores,n:S.names,w:S.wins,m:S.mode,t:S.turn,d:S.dead,h:S.house||[],z:S.size});
+  return JSON.stringify({v:1,b:S.board,g:S.bag,r:S.racks,s:S.scores,n:S.names,w:S.wins,m:S.mode,t:S.turn,d:S.dead,h:S.house||[],z:S.size,j:S.journal,jd:S.debut});
 }
 function importJSON(txt){
   var o;
@@ -452,6 +472,8 @@ function importJSON(txt){
   pending=[];sel=null;xchMode=false;xchSet={};unblock();
   S.board=o.b;S.bag=o.g||[];S.racks=o.r;S.scores=o.s;S.names=o.n||S.names;S.wins=o.w||[0,0];
   S.mode=o.m;S.size=zz;S.turn=o.t||0;S.dead=o.d||0;S.last=[];S.over=false;S.hist=[];
+  // une partie importée reprend comme non finie : la ligne de fin sort du journal
+  S.journal=(Array.isArray(o.j)?o.j:[]).filter(function(e){return e&&e.t!=="fin";});S.debut=o.jd||null;
   applyHouse(Array.isArray(o.h)?o.h:[]);
   render();say("position chargée");
   return null;
@@ -488,6 +510,7 @@ function start(){
   S=l?l:freshState(null);
   if(!S.hist)S.hist=[];
   if(!S.house)S.house=[];
+  if(!S.journal)S.journal=[];
   for(var h=0;h<S.house.length;h++)addHouse(S.house[h]);
   render();
   say(S.over?"partie terminée":"à vous de jouer");
@@ -505,6 +528,9 @@ function start(){
   document.getElementById("exch").onclick=function(){if(xchMode)quitExchange();else startExchange();};
   document.getElementById("newg").onclick=newGame;
   document.getElementById("undo").onclick=doUndo;
+  document.getElementById("journal").onclick=function(){
+    var i=infoJournal();Journal.montre(Journal.sujet(i),Journal.texte(i));
+  };
   document.getElementById("save").onclick=function(){
     document.getElementById("saveInfo").textContent=
       "Partie en cours : "+S.names[0]+" "+S.scores[0]+" – "+S.scores[1]+" "+nom(1)+

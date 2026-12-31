@@ -38,7 +38,7 @@ button:disabled{opacity:.45}
   border-radius:6px;padding:6px 8px;margin:4px 0}
 #relance{text-align:center;font:600 16px/1.3 Georgia,"Noto Serif",serif;color:var(--copper);margin:4px 0;
   animation:pulse 1.6s infinite}
-#basjeu{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+#basjeu{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin:12px 0 4px}
 .attente{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--copper);margin-right:6px;
   animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.25}}
@@ -116,6 +116,7 @@ button:disabled{opacity:.45}
       <a class="lnk" id="passerAbsent" style="display:none"></a>
       <a class="lnk" id="nouvelle" style="display:none">nouvelle partie</a>
       <a class="lnk" id="secouer" style="display:none"></a>
+      <a class="lnk" id="journal">journal</a>
       <a class="lnk" id="quitter">quitter</a>
     </div>
   </div>
@@ -147,6 +148,7 @@ button:disabled{opacity:.45}
 <script src="moteur.js"></script>
 <script src="lexique.js"></script>
 <script src="effets.js"></script>
+<script src="journal.js"></script>
 <script src="partie.js"></script>
 </body>
 </html>

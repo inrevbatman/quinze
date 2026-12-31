@@ -6,7 +6,9 @@ iPhone et Android, plein écran, fonctionne sans réseau une fois installée.
 - **2 joueurs** sur un seul téléphone posé à plat (le jeu se retourne pour Nord, écran de passage entre les tours) ;
 - **vs iPhone** (« vs Android » sur Android ; mode `interne` dans le code) : contre l'ordinateur ;
 - mots absents du dictionnaire acceptables d'un commun accord ;
-- partie reprise automatiquement, et exportable / importable en JSON.
+- partie reprise automatiquement, et exportable / importable en JSON ;
+- **journal de la partie** (lien « journal ») : la liste des coups (mot, position, points, scores), à lire,
+  copier ou envoyer par mail (l'appli de mail du téléphone s'ouvre avec le message prêt). Aussi dans la partie à plusieurs.
 
 En ligne : https://inrevbatman.github.io/quinze/
 
@@ -24,6 +26,7 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `style.css` | Présentation |
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
+| `journal.js` | Journal de la partie : mise en texte des coups, fenêtre, envoi par mail (`mailto:`) ; commun à `jeu.js` et `appli/partie.js` |
 | `lex.dat` | Dictionnaire (379 574 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
 | `effets.js`, `effets/` | Animations décoratives (7 lettres posées, victoire) : lecteur et planches PNG, voir « Effets animés » |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |

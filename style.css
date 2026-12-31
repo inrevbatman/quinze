@@ -74,7 +74,7 @@ a.lnk:active{color:var(--copper)}
 #subact{display:flex;justify-content:center;gap:14px;margin:6px 0 2px}
 .version{color:var(--dim);font-size:11px;text-align:center;opacity:.75;margin:6px 0 0}
 #playarea .version{margin:0 0 4px}
-#links{display:flex;justify-content:center;gap:14px;margin:12px 0 4px}
+#links{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 14px;margin:12px 0 4px}
 
 #status{text-align:center;font-size:12.5px;color:var(--dim);min-height:17px;margin:4px 0}
 #status b{color:var(--copper);font-weight:600}

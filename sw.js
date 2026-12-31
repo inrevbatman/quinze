@@ -1,9 +1,9 @@
 /* Service worker : tout le jeu est mis en cache pour fonctionner sans réseau.
    À chaque mise en ligne d'une nouvelle version, changer VERSION (sinon les
    téléphones garderont l'ancienne). */
-var VERSION = "15-v20";
+var VERSION = "15-v21";
 var FICHIERS = [
-  "./", "index.html", "style.css", "version.js", "moteur.js", "lexique.js", "effets.js", "jeu.js", "lex.dat",
+  "./", "index.html", "style.css", "version.js", "moteur.js", "lexique.js", "effets.js", "journal.js", "jeu.js", "lex.dat",
   "effets/sept.png", "effets/victoire.png",
   "manifest.webmanifest",
   "icones/icone-192.png", "icones/icone-512.png", "icones/icone-maskable-512.png",

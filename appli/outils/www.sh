@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 RACINE=..
 rm -rf www && mkdir -p www/lib www/icones www/effets
-cp $RACINE/index.html $RACINE/style.css $RACINE/version.js $RACINE/moteur.js $RACINE/lexique.js $RACINE/effets.js $RACINE/jeu.js $RACINE/lex.dat www/
+cp $RACINE/index.html $RACINE/style.css $RACINE/version.js $RACINE/moteur.js $RACINE/lexique.js $RACINE/effets.js $RACINE/journal.js $RACINE/jeu.js $RACINE/lex.dat www/
 cp $RACINE/icones/*.png www/icones/
 cp $RACINE/effets/* www/effets/
 cp essai-bt.html essai-bt.js partie.html partie.js www/

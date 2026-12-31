@@ -9,8 +9,8 @@
    ou un redémarrage de l'appli. L'hôte garde la partie en mémoire et peut la reprendre s'il redémarre.
 
    Messages (JSON) :
-     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · troc{n,a} · secoue{n} · calme{n} · avis{n,oui}
-     hôte → invité : etat{…vue…} · refus{msg} · erreur{msg}                                              */
+     invité → hôte : salut{pid,nom,proto} · coup{n,pose} · passe{n} · echange{n,lettres} · troc{n,a} · secoue{n} · calme{n} · avis{n,oui} · journal
+     hôte → invité : etat{…vue…} · refus{msg} · erreur{msg} · journal{j:{sujet,texte}}                                              */
 "use strict";
 
 var PROTO = 1, MAX_JOUEURS = 4;
@@ -88,7 +88,19 @@ function vueDe(s) {
     chevalet: G.joueurs[s].rack.slice(),
     vote: G.vote ? { de: G.vote.de, mots: G.vote.mots, votants: G.vote.votants, oui: G.vote.oui, k: G.vote.k } : null,
     alerte: alerteDe(s), secousse: G.secousse || null, dejaSecoue: !!(G.secoueAu && G.secoueAu[s] === G.n),
-    dejaTroque: !!(G.troque && G.troque[s]) };
+    dejaTroque: !!(G.troque && G.troque[s]),
+    journal: G.phase === "fin" ? journalHote() : null };
+}
+// Journal de la partie (journal.js) : tenu par l'hôte, une entrée par coup avec les scores après le coup.
+function noteG(e, s) {
+  if (s !== undefined) e.n = G.joueurs[s].nom;
+  e.sc = G.joueurs.map(function (j) { return j.score; });
+  (G.journal = G.journal || []).push(e);
+}
+function journalHote() {
+  var info = { noms: G.joueurs.map(function (j) { return j.nom; }), coups: G.journal || [], debut: G.debut,
+    fini: G.phase === "fin", accord: G.maison };
+  return { sujet: Journal.sujet(info), texte: Journal.texte(info) };
 }
 // Notification pour le joueur s si son téléphone est sur une autre appli : le natif ne la montre qu'en arrière-plan,
 // une seule fois par clé (il la lit lui-même dans le message, même quand la page de l'invité est endormie).
@@ -148,6 +160,7 @@ function hoteMessage(id, m) {
   var s = placeDuLien(id);
   if (s < 0 || G.joueurs[s].lien !== id) return;
   if (m.t === "capture") return hoteCapture(s, m);
+  if (m.t === "journal") return envoie(id, { t: "journal", j: journalHote() });
   hoteAction(s, m);
 }
 function hoteSalut(id, m) {
@@ -187,6 +200,7 @@ function hoteCommencer() {
   G.manche = (G.manche || 0) + 1;   // une revanche garde id et repart à n = 1 : les clés de notification changent
   G.phase = "jeu"; G.n = 1; G.dead = 0; G.dernier = []; G.vote = null; G.fin = null;
   G.secousse = null; G.secoueAu = {}; G.troque = {};
+  G.journal = []; G.debut = Date.now();
   (G.maison || []).forEach(retireMot); G.maison = [];
   G.info = "Partie lancée : " + G.joueurs[G.tour].nom + " commence";
   diffuse();
@@ -205,6 +219,7 @@ function hoteSecoue(s) {
   j.score -= COUT_SECOUSSE;
   G.ns = (G.ns || 0) + 1;
   G.secousse = { k: G.ns, de: s, vers: G.tour, n: G.n, calme: false };
+  noteG({ t: "secoue", vers: cible.nom, pts: COUT_SECOUSSE }, s);
   G.info = j.nom + " paie " + COUT_SECOUSSE + " points pour secouer le plateau de " + cible.nom;
   diffuse();
 }
@@ -219,6 +234,7 @@ function hoteTroc(s, a) {
   G.troque[s] = true;
   var r = j.rack; j.rack = cible.rack; cible.rack = r;
   G.dead++; G.dernier = [];
+  noteG({ t: "troc", vers: cible.nom }, s);
   G.info = j.nom + " échange tout son chevalet contre celui de " + cible.nom;
   G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "🔄 " + G.info };
   finTour(s);
@@ -234,6 +250,7 @@ function hoteCalme(s) {
   var de = G.joueurs[sc.de];
   j.score -= PRIX_CALME; de.score += PRIX_CALME;
   sc.calme = true;
+  noteG({ t: "calme", vers: de.nom, pts: PRIX_CALME }, s);
   G.info = j.nom + " donne " + PRIX_CALME + " points à " + de.nom + " pour arrêter la secousse";
   G.annonce = { k: (G.annonce ? G.annonce.k : 0) + 1, msg: "🤫 " + G.info };
   diffuse();
@@ -287,6 +304,7 @@ function hoteAction(s, m) {
   if (m.t === "troc") return hoteTroc(s, +m.a);
   if (m.t === "passe") {
     G.dead++; G.dernier = [];
+    noteG({ t: "passe" }, s);
     G.info = j.nom + " passe son tour";
     return finTour(s);
   }
@@ -304,6 +322,7 @@ function hoteAction(s, m) {
     rendues.forEach(function (x) { G.pioche.push(x); });
     shuffle(G.pioche);
     j.rack = r; G.dead++; G.dernier = [];
+    noteG({ t: "echange", k: rendues.length }, s);
     G.info = j.nom + " échange " + rendues.length + " tuile" + (rendues.length > 1 ? "s" : "");
     return finTour(s);
   }
@@ -315,6 +334,7 @@ function verifieVote() {
   var refus = v.votants.filter(function (i) { return v.oui[i] === false; });
   if (refus.length) {
     G.vote = null;
+    noteG({ t: "refus", mots: v.mots, par: refus.map(function (i) { return G.joueurs[i].nom; }).join(", ") }, v.de);
     G.info = v.mots.join(", ") + " refusé par " + refus.map(function (i) { return G.joueurs[i].nom; }).join(", ");
     erreurA(v.de, G.info);
     return diffuse();
@@ -343,6 +363,7 @@ function appliqueCoup(s, pose, v, accord) {
   j.score += v.score;
   G.dernier = pose.map(function (p) { return [p.r, p.c]; });
   G.dead = 0;
+  noteG(Journal.mot(G.plateau, pose, v.score, accord), s);
   G.info = j.nom + " : " + v.words.join(" · ") + (accord ? " (accord)" : "") + " — " + v.score + " points";
   finTour(s);
 }
@@ -358,10 +379,12 @@ function finTour(s) {
 
 function termine(sortant) {
   var restes = G.joueurs.map(function (j) { return points(j.rack); });
-  G.joueurs.forEach(function (j, i) {
-    if (i === sortant) j.score += restes.reduce(function (a, b) { return a + b; }, 0) - restes[i];
-    else j.score -= restes[i];
+  var ajust = G.joueurs.map(function (j, i) {
+    var d = i === sortant ? restes.reduce(function (a, b) { return a + b; }, 0) - restes[i] : -restes[i];
+    j.score += d;
+    return { n: j.nom, d: d };
   });
+  noteG({ t: "fin", sortant: sortant >= 0 ? G.joueurs[sortant].nom : null, ajust: ajust });
   var classement = G.joueurs.map(function (j) { return { nom: j.nom, score: j.score }; })
     .sort(function (a, b) { return b.score - a.score; });
   var egalite = classement.length > 1 && classement[0].score === classement[1].score;
@@ -444,6 +467,23 @@ function inviteMessage(id, m) {
   }
   if (m.t === "refus") { quitte(); return message("Impossible de rejoindre", m.msg); }
   if (m.t === "erreur") return direErreur(m.msg);
+  if (m.t === "journal" && journalDemande) { journalDemande = false; clearTimeout(journalGarde); return Journal.montre(m.j.sujet, m.j.texte); }
+}
+// Journal : l'hôte le montre lui-même ; un invité le demande à l'hôte (ou prend celui joint à la vue de fin).
+var journalDemande = false, journalGarde = null;
+function ouvreJournal() {
+  if (!V || V.phase === "salon") return;
+  if (ROLE === "hote") { var j = journalHote(); return Journal.montre(j.sujet, j.texte); }
+  if (V.journal) return Journal.montre(V.journal.sujet, V.journal.texte);
+  if (!HOTE) return message("Journal indisponible", "La liaison avec " + V.hote + " est coupée : réessayez une fois reconnecté.");
+  journalDemande = true;
+  envoie(HOTE, { t: "journal" });
+  clearTimeout(journalGarde);
+  journalGarde = setTimeout(function () {
+    if (!journalDemande) return;
+    journalDemande = false;
+    message("Journal indisponible", V ? V.hote + " n'a pas répondu (son appli n'est peut-être pas à jour)." : "");
+  }, 8000);
 }
 
 /* ======================================================================
@@ -915,6 +955,7 @@ function brancheJeu() {
   $("passerAbsent").onclick = function () { if (ROLE === "hote") hoteAction(G.tour, { t: "passe", n: G.n }); };
   $("nouvelle").onclick = function () { if (ROLE === "hote") hoteNouvellePartie(); };
   $("mesMots").onclick = ouvrirMesMots;
+  $("journal").onclick = ouvreJournal;
   $("retirerVote").onclick = function () { if (V && V.vote && V.vote.de === V.moi) agit({ t: "retire" }); };
   $("secouer").onclick = function () {
     if (!peutSecouer()) return;
