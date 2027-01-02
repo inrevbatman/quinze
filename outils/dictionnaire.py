@@ -1,52 +1,49 @@
-"""Fabrique lex.dat à partir du lexique des formes fléchies de Grammalecte (MPL 2.0),
-filtré par Morphalou 3.1 (ATILF-CNRS, LGPL-LR) pour ne garder que des mots de dictionnaire.
+"""Fabrique lex.dat, le dictionnaire du jeu (refait de zéro le 02/01/2027).
 
-Usage : python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt Morphalou3.1_CSV.csv
-        python3 outils/dictionnaire.py --ajouts   (ajoute seulement la liste AJOUTS au lex.dat existant)
-Le lexique Grammalecte se télécharge sur https://grammalecte.net/ (« Lexique des formes fléchies »),
-Morphalou sur https://www.ortolang.fr/market/lexicons/morphalou (format CSV « tout en un »).
+Usage : python3 outils/dictionnaire.py Lexique383.tsv lexique-grammalecte-fr-vX.Y.txt
+        python3 outils/dictionnaire.py --apercu Lexique383.tsv lexique-grammalecte-fr-vX.Y.txt
+                (ne fabrique rien : nombre de mots et exemples gardés / écartés selon le seuil)
+Sources :
+- Lexique 3.83 (New, Pallier et al., http://www.lexique.org, licence CC BY-SA 4.0) : les mots réellement employés
+  en français, avec la fréquence de chaque lemme dans un corpus de livres et un corpus de sous-titres de films ;
+- lexique des formes fléchies de Grammalecte (Olivier R., https://grammalecte.net, licence MPL 2.0) : toutes les
+  formes (conjugaisons, pluriels, féminins) de chaque lemme.
 
-1. Dans Grammalecte, on garde les formes fléchies (conjugaisons, pluriels, féminins) des sous-dictionnaires
-   commun, classique, moderne et réforme 1990 ; on écarte le sous-dictionnaire étendu (néologismes rares),
-   les noms propres, prénoms, titres, sigles et symboles, les chiffres romains, les locutions,
-   et tout ce qui contient une majuscule, un trait d'union, une apostrophe ou un chiffre.
-2. Grammalecte est un correcteur : il connaît aussi des mots étrangers cités (GOOD, SAME, MADE…),
-   des morceaux de locutions, des mots d'argot Internet. On ne garde un mot que si :
-   - la forme ou son lemme vient, dans Morphalou, d'un vrai dictionnaire : le TLF (Trésor de la langue
-     française, source « morphalou2 ») ou le DELA (dictionnaires électroniques du LADL) ;
-   - ou, pour les mots récents absents de ces dictionnaires, si le mot est d'origine française
-     (pas d'étymologie étrangère dans Grammalecte), sans marque particulière (néologisme, rare, vieux,
-     régional, onomatopée…) et assez courant (lemme vu au moins SEUIL_RECENT fois dans les corpus) ;
-   - ou si son lemme est dans REPRISES (mots empruntés courants, présents dans les dictionnaires usuels).
+Règles :
+1. Un lemme est admis s'il est dans Lexique avec une fréquence d'au moins SEUIL (par million de mots, le plus fort
+   des deux corpus) ET dans Grammalecte comme mot commun (pas nom propre, sigle, abréviation…) : le croisement
+   écarte ce que les sous-titres ont de bruit (mots anglais, noms propres écrits en minuscules).
+   Les lemmes de REPRISES (mots récents, absents de Lexique qui date de 2019) sont admis d'office.
+2. Toutes les formes que Grammalecte donne pour un lemme admis entrent au dictionnaire (3 à 15 lettres).
+3. Mots de deux lettres : exactement DEUX_LETTRES (liste des jeux de lettres donnée par Bruno), rien d'autre.
+4. AJOUTS : mots ajoutés à la main.
+5. Mots courants : une forme dont un lemme a une fréquence d'au moins SEUIL_IA est « courante » ; l'ordinateur ne
+   joue que des mots courants (les joueurs ont droit à tout le dictionnaire). Dans lex.dat, un mot qui n'est pas
+   courant finit par « * ». Les mots de deux lettres, REPRISES et AJOUTS sont courants.
 Les accents sont retirés (É → E, Ç → C, Œ → OE), comme sur les tuiles.
+Le dictionnaire produit (lex.dat) est sous licence CC BY-SA 4.0, comme Lexique.
 """
-import gzip, sys, unicodedata
+import csv, gzip, random, sys, unicodedata
 from pathlib import Path
 
+SEUIL = 0.1       # fréquence minimale d'un lemme pour être admis (par million de mots)
+SEUIL_IA = 2.0    # fréquence minimale pour que l'ordinateur joue le mot
+LONGUEUR_MAX = 15
+DEUX_LETTRES = """AA AH AI AN AS AU AY BA BE BI BU CA CE CI DA DE DO DU EH EN ES ET EU EX FA FI GO HA HE HI
+HO IF IL IN JE KA LA LE LI LU MA ME MI MU NA NE NI NO NU OC OH OM ON OR OS OU PI PU QI RA RE RI RU SA SE SI
+SU TA TE TO TU UD UN US UT VA VE VS VU WU XI""".split()
+AJOUTS = """EWE""".split()
+# Lemmes admis d'office : mots récents ou empruntés courants, absents de Lexique (2019) ou trop rares dans ses corpus.
+REPRISES = """blog bloguer blogueur manga weekend bug buguer spam spammer fitness coaching quiz webcam smiley buzz
+streaming slam slameur snowboard checklist burnout showroom wiki selfie wifi geek podcast hashtag tweet tweeter
+courriel émoticône vapoter vapoteur kiffer wok sushi tofu quinoa smoothie emoji texto textoter googler liker
+startup youtubeur influenceur covid confiner déconfiner reconfiner confinement déconfinement télétravail
+télétravailler visio""".split()
+
+# Grammalecte : sous-dictionnaires commun, classique, moderne, réforme 1990 (pas « étendu ») ; natures et notes exclues
 SOUS_DICOS = {"*", "C", "M", "R", "*/R", "*/M", "M/M", "R/R", "C/C", "*/C"}
 NATURES_EXCLUES = {"npr", "prn", "patr", "titr", "nbro", "err", "pfx", "sfx", "ponc", "sign", "div"}
-NOTES_EXCLUES = {"symb", "abr", "abty", "sig"}  # symboles, abréviations, sigles
-# Mots de deux lettres : liste habituelle des jeux de lettres, qui remplace celle du lexique
-# (le lexique en a d'autres, surtout des abréviations, et il lui en manque).
-DEUX_LETTRES = """AA AH AI AN AS AU AY BA BE BI BU CA CE CI DA DE DO DU EH EN ES ET EU EX FA FI GO HA HE HI
-HO IF IL IN JA JE KA LA LE LI LU MA ME MI MU NA NE NI NO NU OC OH OM ON OR OS OU PA PE PI PU QI RA RE RU SA
-SE SI SU TA TE TO TU UN US UT VA VE VS VU WU XI YA YE YO ZA ZE ZO""".split()
-LONGUEUR_MAX = 15
-# Mots ajoutés à la demande de Bruno (absents du lexique Grammalecte), sans accents, en majuscules.
-AJOUTS = """EWE""".split()
-# Lemmes repris tels quels (avec toutes leurs formes) bien qu'absents du TLF et du DELA : emprunts et mots
-# récents des dictionnaires usuels, que le filtre « origine française » écarterait.
-REPRISES = """blog manga weekend bug buguer spam spammer baseball basketball volleyball fitness coaching quiz
-webcam smiley buzz streaming slam slameur tuning snowboard checklist bestseller burnout showroom wiki fatwa
-chakra haram marimba capoeira taekwondo kanji samsara queer newsletter téléréalité islamophobie islamophobe
-djihadiste jihadiste gentrification bioaccumulation métadonnée dollarisation labellisation réseautage
-scénarisation hyperlien présentiel débriefing debriefing chili saudade iroko bondage widget manta oups wax hub
-quad trail mainstream sweat remix dub sampling sampler gimmick boost raft bodega cachaça ristretto tanga
-maloya alfalfa narcotrafic téléservice autopromotion mercato alien strike mix login loguer selfie wifi geek
-podcast hashtag tweet courriel émoticône vapoter vapoteur kiffer""".split()
-SEUIL_RECENT = 2000
-MARQUES_ADMISES = {"hm", "pel", "fam"}  # h muet, h aspiré, familier
-SOURCES_DICTIONNAIRE = {"morphalou2", "dela"}
+NOTES_EXCLUES = {"symb", "abr", "abty", "sig"}
 
 
 def sans_accents(mot):
@@ -54,94 +51,91 @@ def sans_accents(mot):
     return "".join(c for c in unicodedata.normalize("NFD", mot) if not unicodedata.combining(c)).upper()
 
 
-def entrees(chemin):
-    """(forme sans accents, lemme, notes, étymologie, occurrences) des entrées retenues de Grammalecte."""
-    entete = True
-    for ligne in open(chemin, encoding="utf-8"):
-        champs = ligne.rstrip("\n").split("\t")
-        if entete:
-            entete = champs[0] != "id"
-            continue
-        if len(champs) < 16:
-            continue
-        flexion, lemme, etiquettes, notes, sous_dico = champs[2], champs[3], champs[4], champs[7], champs[10]
-        nature = etiquettes.split(" ")[0] if etiquettes else ""
-        if sous_dico not in SOUS_DICOS or nature in NATURES_EXCLUES or nature.startswith("loc"):
-            continue
-        if "err" in etiquettes.split() or any(n in NOTES_EXCLUES for n in notes.split()):
-            continue
-        if not flexion.isalpha() or not flexion.islower():
-            continue
-        m = sans_accents(flexion)
-        if m.isascii() and m.isalpha() and 3 <= len(m) <= LONGUEUR_MAX:
-            yield m, lemme, set(notes.split()), set(champs[9].split()), int(float(champs[15] or 0))
+def lexique(chemin):
+    """Fréquence de chaque lemme de Lexique (le plus fort des deux corpus, toutes catégories)."""
+    freq = {}
+    with open(chemin, encoding="utf-8") as f:
+        for r in csv.DictReader(f, delimiter="\t"):
+            lem = r["lemme"]
+            if lem.isalpha() and lem.islower():
+                fr = max(float(r["freqlemfilms2"] or 0), float(r["freqlemlivres"] or 0))
+                freq[lem] = max(freq.get(lem, 0), fr)
+    return freq
 
 
-def morphalou(chemin):
-    """Formes et lemmes (sans accents) que Morphalou tient du TLF ou du DELA."""
-    formes, lemmes = set(), set()
-    for ligne in open(chemin, encoding="utf-8"):
-        c = ligne.rstrip("\n").split(";")
-        if len(c) < 18 or not c[10].isdigit():  # en-têtes
-            continue
-        if c[0] and set(c[8].split()) & SOURCES_DICTIONNAIRE:  # ligne qui ouvre un lemme
-            lemmes.add(sans_accents(c[0]))
-        if set(c[17].split()) & SOURCES_DICTIONNAIRE:
-            formes.add(sans_accents(c[9]))
-    return formes, lemmes
+def grammalecte(chemin):
+    """Lemme -> formes (sans accents, 3 à 15 lettres) des mots communs de Grammalecte."""
+    formes, entete = {}, True
+    with open(chemin, encoding="utf-8") as f:
+        for ligne in f:
+            c = ligne.rstrip("\n").split("\t")
+            if entete:
+                entete = c[0] != "id"
+                continue
+            if len(c) < 16:
+                continue
+            flexion, lemme, etiquettes, notes, sous_dico = c[2], c[3], c[4], c[7], c[10]
+            nature = etiquettes.split(" ")[0] if etiquettes else ""
+            if sous_dico not in SOUS_DICOS or nature in NATURES_EXCLUES or nature.startswith("loc"):
+                continue
+            if "err" in etiquettes.split() or any(n in NOTES_EXCLUES for n in notes.split()):
+                continue
+            if not flexion.isalpha() or not flexion.islower():
+                continue
+            m = sans_accents(flexion)
+            if m.isascii() and m.isalpha() and 3 <= len(m) <= LONGUEUR_MAX:
+                formes.setdefault(lemme, set()).add(m)
+    return formes
 
 
-def mots(chemin_grammalecte, chemin_morphalou):
-    formes_dico, lemmes_dico = morphalou(chemin_morphalou)
-    liste = list(entrees(chemin_grammalecte))
-    occ, notes, etym = {}, {}, {}
-    for m, lem, n, e, o in liste:
-        occ[lem] = max(occ.get(lem, 0), o)
-        notes.setdefault(lem, set()).update(n)
-        etym.setdefault(lem, set()).update(e)
+def mots(freq, formes, seuil=SEUIL, seuil_ia=SEUIL_IA):
+    """Mot -> courant (True) ou non (False)."""
     reprises = set(REPRISES)
-
-    def recent(lem):
-        return not etym[lem] and not notes[lem] - MARQUES_ADMISES and occ[lem] >= SEUIL_RECENT
-
-    garde = set()
-    for m, lem, *_ in liste:
-        if m in formes_dico or sans_accents(lem) in lemmes_dico or lem in reprises or recent(lem):
-            garde.add(m)
-    return garde
-
-
-def decode(texte):
-    out, prec = [], ""
-    for l in texte.split("\n"):
-        if l:
-            prec = prec[:ord(l[0]) - 48] + l[1:]
-            out.append(prec)
-    return out
+    d = {}
+    for lem, fs in formes.items():
+        f = float("inf") if lem in reprises else freq.get(lem, -1)
+        if f < seuil:
+            continue
+        for m in fs:
+            d[m] = d.get(m, False) or f >= seuil_ia
+    for m in DEUX_LETTRES + AJOUTS:
+        d[m] = True
+    return d
 
 
-def encode(liste):
-    """Un mot par ligne : caractère (48 + préfixe commun avec le mot précédent), puis la fin du mot."""
+def encode(d):
+    """Un mot par ligne : caractère (48 + préfixe commun avec le mot précédent), puis la fin du mot ;
+    « * » à la fin d'un mot qui n'est pas courant."""
     lignes, prec = [], ""
-    for m in liste:
+    for m in sorted(d):
         p = 0
         while p < min(len(m), len(prec)) and m[p] == prec[p]:
             p += 1
-        lignes.append(chr(48 + p) + m[p:])
+        lignes.append(chr(48 + p) + m[p:] + ("" if d[m] else "*"))
         prec = m
     return "\n".join(lignes) + "\n"
 
 
+def apercu(freq, formes):
+    random.seed(7)
+    lemmes = [l for l in formes if l in freq]
+    for s in (0, 0.05, 0.1, 0.2, 0.5, 1, 2):
+        d = mots(freq, formes, s, s)
+        print(f"seuil {s:>4} : {sum(1 for l in lemmes if freq[l] >= s):6} lemmes, {len(d):6} formes")
+    for a, b in ((0, 0.05), (0.05, 0.1), (0.1, 0.2), (0.2, 0.5), (0.5, 1), (1, 2)):
+        l = sorted(x for x in lemmes if a <= freq[x] < b)
+        print(f"\nlemmes de fréquence {a} à {b} ({len(l)}) :\n  " + " ".join(random.sample(l, min(60, len(l)))))
+    absents = sorted(l for l in formes if l not in freq and l.isalpha() and len(l) > 2)
+    print(f"\nlemmes de Grammalecte absents de Lexique, donc écartés ({len(absents)}) :\n  " +
+          " ".join(random.sample(absents, 80)))
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--apercu":
+        apercu(lexique(sys.argv[2]), grammalecte(sys.argv[3]))
+        sys.exit()
+    d = mots(lexique(sys.argv[1]), grammalecte(sys.argv[2]))
     sortie = Path(__file__).resolve().parent.parent / "lex.dat"
-    if sys.argv[1] == "--ajouts":
-        ens = set(decode(gzip.decompress(sortie.read_bytes()).decode("ascii")))
-    else:
-        ens = mots(sys.argv[1], sys.argv[2]) | set(DEUX_LETTRES)
-    avant = len(ens)
-    ens |= set(AJOUTS)
-    liste = sorted(ens)
-    print(f"{len(liste) - avant} mot(s) ajouté(s)")
     with gzip.GzipFile(sortie, "wb", compresslevel=9, mtime=0) as f:
-        f.write(encode(liste).encode("ascii"))
-    print(f"{len(liste)} mots, {sortie.stat().st_size // 1024} Ko -> {sortie}")
+        f.write(encode(d).encode("ascii"))
+    print(f"{len(d)} mots dont {sum(d.values())} courants, {sortie.stat().st_size // 1024} Ko -> {sortie}")

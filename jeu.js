@@ -347,7 +347,7 @@ function aiTurn(){
   busy=true;render();say("<b>"+nom(1)+"</b> réfléchit…");
   setTimeout(function(){
     var rack=rackList(1);
-    var moves=genMoves(S.board,rack,TRIE);
+    var moves=genMoves(S.board,rack,TRIE,true);  // l'ordinateur ne joue que des mots courants
     var mv=chooseMove(moves,rack,S.mode,S.bag.length);
     if(mv){
       applyMove(mv.placed,mv.score);

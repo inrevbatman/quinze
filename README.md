@@ -27,32 +27,37 @@ commencée ailleurs, « sauvegarder » → partager/télécharger, puis « ouvri
 | `moteur.js` | Règles, score, génération des coups, ordinateur (sans interface) |
 | `jeu.js` | Interface, tours de jeu, sauvegarde |
 | `journal.js` | Journal de la partie : mise en texte des coups, fenêtre, envoi par mail (`mailto:`) ; commun à `jeu.js` et `appli/partie.js` |
-| `lex.dat` | Dictionnaire (379 574 mots de 2 à 15 lettres), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot. Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
+| `lex.dat` | Dictionnaire (239 842 mots de 2 à 15 lettres, CC BY-SA 4.0), gzip ; une ligne par mot : 1er caractère = nombre de lettres communes avec le mot précédent (+48), puis la fin du mot, « * » en plus pour un mot rare (que l'ordinateur ne joue pas). Refait par `outils/dictionnaire.py`. Extension `.dat` et non `.gz` : Android décompresse d'office les fichiers `.gz` embarqués dans une application |
 | `effets.js`, `effets/` | Animations décoratives (7 lettres posées, victoire) : lecteur et planches PNG, voir « Effets animés » |
 | `sw.js` | Service worker : met tout en cache pour le jeu hors connexion |
 | `manifest.webmanifest`, `icones/` | Installation sur l'écran d'accueil ; icônes refaites par `python3 outils/icones.py` |
 
 ## Dictionnaire
-Tiré du *Lexique des formes fléchies du français* de Grammalecte (Olivier R., https://grammalecte.net/),
-sous licence Mozilla Public License 2.0. On garde toutes les conjugaisons, pluriels et féminins, en
-orthographe classique comme réformée (1990), sans les noms propres, sigles, abréviations, symboles,
-mots composés ni le vocabulaire « étendu » (néologismes rares). Les accents sont retirés.
-Les mots de deux lettres suivent la liste habituelle des jeux de lettres (QI, ZA, KA, WU…).
+Refait de zéro le 02/01/2027 (l'ancien, tiré du correcteur Grammalecte, admettait trop de mots que personne ne
+connaît). Deux sources :
+- **Lexique 3.83** (New, Pallier et al., http://www.lexique.org, licence CC BY-SA 4.0) : les mots réellement
+  employés en français, avec la fréquence de chaque lemme dans un corpus de livres et un de sous-titres de films.
+  C'est lui qui décide quels mots entrent ;
+- le **lexique des formes fléchies de Grammalecte** (Olivier R., https://grammalecte.net/, licence MPL 2.0) : toutes
+  les formes de chaque mot admis (conjugaisons, pluriels, féminins, orthographe classique et réformée).
 
-Grammalecte étant un correcteur, il connaît aussi des mots étrangers cités (GOOD, SAME, MADE…),
-des morceaux de locutions (VITAE, PRIORI) et de l'argot Internet (LOL). Depuis le 04/12/2026, on ne garde
-que les mots attestés par un dictionnaire : la forme ou son lemme doit venir, dans Morphalou 3.1
-(ATILF-CNRS, https://www.ortolang.fr/market/lexicons/morphalou, licence LGPL-LR), du TLF (Trésor de la
-langue française) ou du DELA. Exceptions : les mots récents d'origine française, sans marque (néologisme,
-rare, régional…) et assez courants (COURRIEL, BIODIVERSITE), et une liste `REPRISES` d'emprunts courants
-des dictionnaires usuels (BLOG, WEEKEND, MANGA, SELFIE…). Environ 26 000 formes ont été écartées
-(surtout régionalismes belges, suisses, québécois, africains, néologismes et mots étrangers).
+Règles (`outils/dictionnaire.py`) : un lemme est admis s'il est dans Lexique avec une fréquence d'au moins
+**0,1 par million** de mots (le plus fort des deux corpus) et dans Grammalecte comme mot commun (ce croisement écarte
+le bruit des sous-titres : mots anglais, noms propres en minuscules). Toutes ses formes de 3 à 15 lettres entrent.
+Lexique datant de 2019, une liste `REPRISES` admet d'office des mots récents (BLOG, SELFIE, WOK, KIFFER…) ;
+`AJOUTS` ajoute des mots à la main (EWE). Les mots de deux lettres sont exactement `DEUX_LETTRES`, la liste des jeux
+de lettres donnée par Bruno (81 mots, VS compris). Accents retirés. Résultat : 239 842 mots.
 
-Pour le refaire avec une nouvelle version : télécharger le « Lexique des formes fléchies » sur
-grammalecte.net et Morphalou 3.1 (format CSV « tout en un ») sur ortolang.fr, puis
-`python3 outils/dictionnaire.py lexique-grammalecte-fr-vX.Y.txt Morphalou3.1_CSV.csv`.
-Mots ajoutés à la main (absents du lexique) : liste `AJOUTS` de `outils/dictionnaire.py` ;
-`python3 outils/dictionnaire.py --ajouts` les ajoute au `lex.dat` existant.
+**L'ordinateur ne joue que les mots courants** : ceux dont le lemme a une fréquence d'au moins **2 par million**
+(124 126 mots, plus les deux lettres, `REPRISES` et `AJOUTS`) ; les joueurs ont droit à tout le dictionnaire. Dans
+`lex.dat`, un mot rare finit par « * » ; dans le dictionnaire chargé, sa fin de mot vaut 2 au lieu de 1
+(`buildTrie`), et `genMoves(…, true)` n'utilise que les mots courants, mot principal comme mots croisés.
+Seuils choisis par Bruno le 02/01/2027 (`SEUIL`, `SEUIL_IA`).
+
+Le dictionnaire produit est sous licence CC BY-SA 4.0, comme Lexique. Pour le refaire : télécharger Lexique383.zip
+sur lexique.org et le « Lexique des formes fléchies » sur grammalecte.net, puis
+`python3 outils/dictionnaire.py Lexique383.tsv lexique-grammalecte-fr-vX.Y.txt` ; `--apercu` (mêmes fichiers) montre,
+sans rien fabriquer, le nombre de mots et des exemples selon le seuil.
 
 Un mot absent reste jouable si l'autre joueur l'accepte (« accord ») : il vaut alors jusqu'à la fin de la partie.
 En fin de partie, le jeu propose d'ajouter pour de bon au dictionnaire du téléphone les mots acceptés

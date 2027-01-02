@@ -35,15 +35,18 @@ function shuffle(a, rnd) {
 }
 
 /* ---- Lexique ---- */
+/* Fin de mot : n.$ = 1 pour un mot courant, 2 pour un mot rare (« * » à la fin dans lex.dat) :
+   les joueurs ont droit aux deux, l'ordinateur ne joue que les mots courants (genMoves(…, courants)). */
 function buildTrie(words) {
   var root = {};
   for (var i = 0; i < words.length; i++) {
-    var w = words[i], n = root;
+    var w = words[i], n = root, rare = w.charAt(w.length - 1) === "*";
+    if (rare) w = w.slice(0, -1);
     for (var k = 0; k < w.length; k++) {
       var ch = w[k];
       n = n[ch] || (n[ch] = {});
     }
-    n.$ = 1;
+    n.$ = rare ? 2 : 1;
   }
   return root;
 }
@@ -188,7 +191,7 @@ function validatePlacement(board, placed, trie) {
 }
 
 /* ---- Generation de coups ---- */
-function crossSets(board, trie) {
+function crossSets(board, trie, courants) {
   var cs = [];
   for (var r = 0; r < SIZE; r++) {
     cs.push([]);
@@ -201,7 +204,8 @@ function crossSets(board, trie) {
       var set = {};
       for (var a = 0; a < 26; a++) {
         var ch = ALPHA[a];
-        if (isWord(trie, up + ch + down)) set[ch] = 1;
+        var w = up + ch + down, nw = trieNode(trie, w);
+        if (nw && (courants ? nw.$ === 1 : nw.$)) set[ch] = 1;
       }
       cs[r].push(set);
     }
@@ -209,8 +213,8 @@ function crossSets(board, trie) {
   return cs;
 }
 
-function genHalf(board, rackCount, trie, out) {
-  var cs = crossSets(board, trie);
+function genHalf(board, rackCount, trie, out, courants) {
+  var cs = crossSets(board, trie, courants);
   var empty = boardEmpty(board);
 
   function isAnchor(r, c) {
@@ -285,7 +289,7 @@ function genHalf(board, rackCount, trie, out) {
 
   function extendRight(r, partial, node, c, placed, rack, anchor) {
     if (c >= SIZE || !board[r][c]) {
-      if (node.$ && partial.length >= 2 && placed.length > 0 && c > anchor) {
+      if ((courants ? node.$ === 1 : node.$) && partial.length >= 2 && placed.length > 0 && c > anchor) {
         out.push({ placed: placed.slice() });
       }
       if (c >= SIZE) return;
@@ -322,11 +326,12 @@ function rackCounts(rack) {
   return m;
 }
 
-function genMoves(board, rack, trie) {
+// courants : seulement des mots courants (ordinateur), mot principal comme mots croisés
+function genMoves(board, rack, trie, courants) {
   var raw = [];
-  genHalf(board, rackCounts(rack), trie, raw);
+  genHalf(board, rackCounts(rack), trie, raw, courants);
   var rawT = [];
-  genHalf(transpose(board), rackCounts(rack), trie, rawT);
+  genHalf(transpose(board), rackCounts(rack), trie, rawT, courants);
   for (var i = 0; i < rawT.length; i++) {
     raw.push({ placed: rawT[i].placed.map(function (p) { return { r: p.c, c: p.r, L: p.L, blank: p.blank }; }) });
   }
